@@ -195,7 +195,7 @@
   },
   "lavamoat": {
     "allowScripts": {
-      "@lavamoat/preinstall-always-fail#3.0.1": false,
+      "@lavamoat/preinstall-always-fail#3.0.2": false,
       "eslint-import-resolver-typescript>unrs-resolver#1.12.2": true,
       "geckodriver#8.0.0": false,
       "i18next-parser>esbuild#0.25.12": true,
