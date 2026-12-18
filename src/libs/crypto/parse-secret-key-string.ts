@@ -60,10 +60,14 @@ export function parseSecretKeyString(fileContents: string): {
   };
 }
 
+// Matched by OID: @lapo/asn1js renames the display names (curveEd25519 became ed25519 in 2.1.4).
+const ED25519_OID = /(^|[^\d.])1\.3\.101\.112(?![\d.])/;
+const SECP256K1_OID = /(^|[^\d.])1\.3\.132\.0\.10(?![\d.])/;
+
 function getAlgorithm(content: string): 'Ed25519' | 'Secp256K1' | undefined {
-  if (content.includes('curveEd25519')) {
+  if (ED25519_OID.test(content)) {
     return 'Ed25519';
-  } else if (content.includes('secp256k1')) {
+  } else if (SECP256K1_OID.test(content)) {
     return 'Secp256K1';
   }
   return undefined;
