@@ -364,6 +364,15 @@ describe('resolveLegErrorHint', () => {
     }
   );
 
+  it.each([
+    ['errors:caller-entry-point', 'Contract not supported'],
+    ['errors:unverified-entry-point', 'Couldn’t verify the contract'],
+    ['errors:token-decimals-mismatch', 'Token data doesn’t match'],
+    ['errors:unverified-token-decimals', 'Couldn’t verify the token']
+  ])('shows wallet copy for a refused leg (%s)', (key, expected) => {
+    expect(resolveLegErrorHint(key, translate)).toBe(expected);
+  });
+
   it('shows a node message as it arrived', () => {
     expect(resolveLegErrorHint('deploy is invalid: expired', translate)).toBe(
       'deploy is invalid: expired'
