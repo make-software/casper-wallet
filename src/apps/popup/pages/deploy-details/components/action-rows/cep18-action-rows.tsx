@@ -24,6 +24,7 @@ interface Cep18ActionRowsProps {
   symbol: ICep18Deploy['symbol'];
   iconUrl: ICep18Deploy['iconUrl'];
   contractLink?: Maybe<string>;
+  isAmountUnknown?: boolean;
 }
 
 export const Cep18ActionRows = ({
@@ -36,7 +37,8 @@ export const Cep18ActionRows = ({
   recipientAccountInfo,
   symbol,
   iconUrl,
-  contractLink
+  contractLink,
+  isAmountUnknown = false
 }: Cep18ActionRowsProps) => {
   const isTransfer = entryPoint === Cep18DeployEntryPoint.transfer;
   const isMint = entryPoint === Cep18DeployEntryPoint.mint;
@@ -46,7 +48,13 @@ export const Cep18ActionRows = ({
   if (isTransfer || isMint) {
     return (
       <SimpleContainer title={title}>
-        <AmountRow amount={formattedDecimalAmount} symbol={symbol} label="of" />
+        {!isAmountUnknown && (
+          <AmountRow
+            amount={formattedDecimalAmount}
+            symbol={symbol}
+            label="of"
+          />
+        )}
         <ContractInfoRow
           contractPackageHash={contractPackageHash}
           contractName={contractName}
@@ -71,11 +79,13 @@ export const Cep18ActionRows = ({
   if (isApprove) {
     return (
       <SimpleContainer title={title}>
-        <AmountRow
-          amount={formattedDecimalAmount}
-          symbol={symbol}
-          label="for"
-        />
+        {!isAmountUnknown && (
+          <AmountRow
+            amount={formattedDecimalAmount}
+            symbol={symbol}
+            label="for"
+          />
+        )}
         <ContractInfoRow
           contractPackageHash={contractPackageHash}
           contractName={contractName}
@@ -99,7 +109,13 @@ export const Cep18ActionRows = ({
   if (isBurn) {
     return (
       <SimpleContainer title={title}>
-        <AmountRow amount={formattedDecimalAmount} symbol={symbol} label="of" />
+        {!isAmountUnknown && (
+          <AmountRow
+            amount={formattedDecimalAmount}
+            symbol={symbol}
+            label="of"
+          />
+        )}
         <ContractInfoRow
           contractPackageHash={contractPackageHash}
           contractName={contractName}

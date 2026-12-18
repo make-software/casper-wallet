@@ -9,7 +9,8 @@ import { DefaultActionRows } from '@popup/pages/deploy-details/components/action
 import {
   ActionContainerWithLink,
   AmountRow,
-  ContainerWithAmount
+  ContainerWithAmount,
+  SimpleContainer
 } from '@popup/pages/deploy-details/components/common';
 
 import { AccountInfoRow } from '@libs/ui/components/account-info-row/account-info-row';
@@ -20,8 +21,10 @@ const ManageAuctionBidAction = ({
   fiatAmount,
   contractPackageHash,
   contractName,
-  contractLink
+  contractLink,
+  isAmountUnknown
 }: {
+  isAmountUnknown: boolean;
   amount: string;
   title: string;
   fiatAmount: string;
@@ -36,14 +39,37 @@ const ManageAuctionBidAction = ({
     contractPackageHash={contractPackageHash}
     contractLink={contractLink}
   >
-    <AmountRow
-      amount={amount}
-      fiatAmount={fiatAmount}
-      symbol="CSPR"
-      label="of"
-    />
+    {!isAmountUnknown && (
+      <AmountRow
+        amount={amount}
+        fiatAmount={fiatAmount}
+        symbol="CSPR"
+        label="of"
+      />
+    )}
   </ActionContainerWithLink>
 );
+
+const DelegationContainer = ({
+  isAmountUnknown,
+  title,
+  amount,
+  fiatAmount,
+  children
+}: {
+  isAmountUnknown: boolean;
+  title: string;
+  amount: string;
+  fiatAmount: string;
+  children: React.ReactNode;
+}) =>
+  isAmountUnknown ? (
+    <SimpleContainer title={title}>{children}</SimpleContainer>
+  ) : (
+    <ContainerWithAmount title={title} amount={amount} fiatAmount={fiatAmount}>
+      {children}
+    </ContainerWithAmount>
+  );
 
 const DelegationAuctionAction = ({
   amount,
@@ -53,8 +79,10 @@ const DelegationAuctionAction = ({
   fromValidatorAccountInfo,
   entryPoint,
   toValidator,
-  fromValidator
+  fromValidator,
+  isAmountUnknown
 }: {
+  isAmountUnknown: boolean;
   amount: string;
   title: string;
   fiatAmount: string;
@@ -69,7 +97,12 @@ const DelegationAuctionAction = ({
   const isRedelegate = entryPoint === AuctionDeployEntryPoint.redelegate;
 
   return (
-    <ContainerWithAmount title={title} amount={amount} fiatAmount={fiatAmount}>
+    <DelegationContainer
+      isAmountUnknown={isAmountUnknown}
+      title={title}
+      amount={amount}
+      fiatAmount={fiatAmount}
+    >
       {isDelegate && (
         <AccountInfoRow
           publicKey={toValidator}
@@ -106,7 +139,7 @@ const DelegationAuctionAction = ({
           />
         </>
       )}
-    </ContainerWithAmount>
+    </DelegationContainer>
   );
 };
 
@@ -122,6 +155,7 @@ interface AuctionActionRowsProps {
   contractPackageHash: IAuctionDeploy['contractPackageHash'];
   title: string;
   contractLink?: Maybe<string>;
+  isAmountUnknown?: boolean;
 }
 
 export const AuctionActionRows = ({
@@ -135,7 +169,8 @@ export const AuctionActionRows = ({
   contractPackageHash,
   contractName,
   title,
-  contractLink
+  contractLink,
+  isAmountUnknown = false
 }: AuctionActionRowsProps) => {
   const isManageAuctionBidDeploy =
     entryPoint === AuctionDeployEntryPoint.activate ||
@@ -156,6 +191,7 @@ export const AuctionActionRows = ({
         contractName={contractName}
         contractPackageHash={contractPackageHash}
         contractLink={contractLink}
+        isAmountUnknown={isAmountUnknown}
       />
     );
   }
@@ -171,6 +207,7 @@ export const AuctionActionRows = ({
         entryPoint={entryPoint}
         fromValidator={fromValidator}
         toValidator={toValidator}
+        isAmountUnknown={isAmountUnknown}
       />
     );
   }
