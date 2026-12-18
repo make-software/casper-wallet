@@ -303,7 +303,11 @@ export const StakesPage = () => {
           ledgerTransactionChanged(JSON.stringify(transaction.toJSON()))
         ),
         dispatchToMainStore(
-          ledgerDeployChanged(JSON.stringify(Deploy.toJSON(fallbackDeploy)))
+          ledgerDeployChanged(
+            fallbackDeploy
+              ? JSON.stringify(Deploy.toJSON(fallbackDeploy))
+              : null
+          )
         )
       ]);
     }

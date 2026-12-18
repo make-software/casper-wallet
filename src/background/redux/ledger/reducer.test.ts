@@ -71,6 +71,16 @@ describe('ledger reducer', () => {
     ).toEqual({ ...initialState, deploy: 'deploy-payload' });
   });
 
+  it('clears deploy when no fallback is parked', () => {
+    const parked = reducer(initialState, ledgerDeployChanged('{"d":1}'));
+
+    expect(reducer(parked, ledgerDeployChanged(null))).toEqual({
+      ...parked,
+      deploy: null,
+      swapPayload: null
+    });
+  });
+
   it('sets transaction on ledgerTransactionChanged', () => {
     expect(
       reducer(initialState, ledgerTransactionChanged('tx-payload'))

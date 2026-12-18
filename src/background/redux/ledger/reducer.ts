@@ -37,7 +37,10 @@ const slice = createSlice({
       openerRequestId: payload.openerRequestId
     }),
     ledgerStateCleared: () => initialState,
-    ledgerDeployChanged: (state, { payload }: PayloadAction<string>) => ({
+    ledgerDeployChanged: (
+      state,
+      { payload }: PayloadAction<string | null>
+    ) => ({
       ...state,
       deploy: payload,
       swapPayload: null

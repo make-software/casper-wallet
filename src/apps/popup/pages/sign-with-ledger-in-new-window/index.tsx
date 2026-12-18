@@ -197,7 +197,7 @@ export const SignWithLedgerInNewWindowPage = () => {
       return;
     }
 
-    if (!(activeAccount && txJson && deployJson)) {
+    if (!(activeAccount && txJson)) {
       return;
     }
 
@@ -206,7 +206,7 @@ export const SignWithLedgerInNewWindowPage = () => {
     const KEYS = createAsymmetricKeys(activeAccount.publicKey, secretKey);
 
     const tx = Transaction.fromJSON(txJson);
-    const deployFallback = Deploy.fromJSON(deployJson);
+    const deployFallback = deployJson ? Deploy.fromJSON(deployJson) : undefined;
 
     const signedTx = await signTx(
       tx,
