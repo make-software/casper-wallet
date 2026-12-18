@@ -1,6 +1,7 @@
-import { LedgerEventStatus } from 'casper-wallet-core';
+import { LedgerEventStatus, SwapFlowEvent } from 'casper-wallet-core';
 
 import {
+  resolveCancelReaction,
   resolveSwapFlowOutcome,
   resolveWrapFlowOutcome
 } from '@popup/pages/swap/flow-events';
@@ -82,5 +83,38 @@ describe('resolveWrapFlowOutcome', () => {
     expect(resolveWrapFlowOutcome({ type: 'wrap:signing' })).toEqual({
       kind: 'progress'
     });
+  });
+});
+
+describe('resolveCancelReaction', () => {
+  const hasSubmittedAfter = (events: SwapFlowEvent[]) =>
+    events.some(e => {
+      const outcome = resolveSwapFlowOutcome(e);
+
+      return outcome.kind === 'sent' && outcome.isSubmitted;
+    });
+
+  it('re-arms when cancelled before anything was sent', () => {
+    const events: SwapFlowEvent[] = [{ type: 'cancelled', leg: 'approval' }];
+
+    expect(resolveCancelReaction(hasSubmittedAfter(events))).toBe('rearm');
+  });
+
+  it('ignores a cancel that follows the swap leg being sent', () => {
+    const events: SwapFlowEvent[] = [
+      { type: 'swap:sent', hash: 'cd' },
+      { type: 'cancelled', leg: 'swap' }
+    ];
+
+    expect(resolveCancelReaction(hasSubmittedAfter(events))).toBe('ignore');
+  });
+
+  it('re-arms when only the approval was sent', () => {
+    const events: SwapFlowEvent[] = [
+      { type: 'approval:sent', hash: 'ab' },
+      { type: 'cancelled', leg: 'swap' }
+    ];
+
+    expect(resolveCancelReaction(hasSubmittedAfter(events))).toBe('rearm');
   });
 });

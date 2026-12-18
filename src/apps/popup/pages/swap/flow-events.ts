@@ -47,3 +47,8 @@ export const resolveWrapFlowOutcome = (
       return { kind: 'progress' };
   }
 };
+
+/** Whether a `cancelled` outcome may re-arm the submit button. */
+export const resolveCancelReaction = (
+  hasSubmitted: boolean
+): 'rearm' | 'ignore' => (hasSubmitted ? 'ignore' : 'rearm');

@@ -56,6 +56,7 @@ import { ledger } from '@libs/services/ledger';
 
 import {
   SwapFlowOutcome,
+  resolveCancelReaction,
   resolveSwapFlowOutcome,
   resolveWrapFlowOutcome
 } from './flow-events';
@@ -109,6 +110,7 @@ export const useSwapSubmit = ({
 
   // Set synchronously: before a runner exists, a second press would swap twice.
   const isSubmittingRef = useRef(false);
+  const hasSubmittedRef = useRef(false);
   const subscriptionRef = useRef<Subscription | null>(null);
   // Pinned once `submit` starts, so a later `review` change can't retarget an in-flight flow.
   const runKindRef = useRef<'swap' | 'wrap' | null>(null);
@@ -190,6 +192,7 @@ export const useSwapSubmit = ({
           dispatchToMainStore(accountPendingDeployHashesChanged(outcome.hash));
 
           if (outcome.isSubmitted) {
+            hasSubmittedRef.current = true;
             clearParkedPayload();
             onSubmitted();
 
@@ -225,6 +228,10 @@ export const useSwapSubmit = ({
           break;
 
         case 'cancelled':
+          if (resolveCancelReaction(hasSubmittedRef.current) === 'ignore') {
+            break;
+          }
+
           // Releasing the guard lets the user press the CTA again; the retry re-parks via the page.
           isSubmittingRef.current = false;
           clearParkedPayload();
@@ -290,6 +297,7 @@ export const useSwapSubmit = ({
     }
 
     isSubmittingRef.current = true;
+    hasSubmittedRef.current = false;
 
     try {
       let signer: ICasperSigner;
