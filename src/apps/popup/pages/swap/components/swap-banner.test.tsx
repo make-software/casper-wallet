@@ -24,6 +24,12 @@ describe('SwapBanner', () => {
     expect(html).toContain('Important');
   });
 
+  it('renders the info variant title', () => {
+    expect(render({ variant: 'info', title: 'Heads up' })).toContain(
+      'Heads up'
+    );
+  });
+
   it('renders the error variant title', () => {
     const html = render({
       variant: 'error',
@@ -68,6 +74,12 @@ describe('SwapBanner', () => {
   it('tints the warning variant with the warning background', () => {
     expect(renderCss({ variant: 'warning' })).toContain(
       `background-color:${lightTheme.color.backgroundWarning}`
+    );
+  });
+
+  it('tints the info variant with the secondary background', () => {
+    expect(renderCss({ variant: 'info' })).toContain(
+      `background-color:${lightTheme.color.backgroundSecondary}`
     );
   });
 

@@ -23,6 +23,7 @@ import { MaybeLink } from '@libs/ui/components/maybe-link/maybe-link';
 import { PortalTooltip } from '@libs/ui/components/portal-tooltip/portal-tooltip';
 import { getFaviconUrlFromOrigin } from '@libs/ui/components/site-favicon-badge/site-favicon-badge';
 
+import { AccountAuthorityNotices } from './account-authority-notices';
 import { SignatureRequestAction } from './signature-request-action';
 import { SignatureRequestValue } from './signature-request-value';
 import { getFeeRecord, getFeeTooltip, mapTxKeyToLabel } from './utils';
@@ -135,6 +136,8 @@ export function SignatureRequestContent({
             </FlexColumn>
           </AlignedFlexRow>
         </VerticalSpaceContainer>
+
+        <AccountAuthorityNotices reasons={signatureRequest.accountAuthority} />
 
         <SignatureRequestAction signatureRequest={signatureRequest} />
 
