@@ -140,7 +140,7 @@
     "@lavamoat/preinstall-always-fail": "^3.0.2",
     "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
-    "@trivago/prettier-plugin-sort-imports": "^6.0.3",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/big.js": "^7.0.0",
     "@types/chrome": "^0.3.10",
     "@types/jest": "^30.0.0",
