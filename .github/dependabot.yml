@@ -32,3 +32,8 @@ updates:
       # not there at runtime.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # From 1.8.0 on, upgrades are manual: the kit runs in a content script on every
+      # page, and recent versions refuse to start without webRequest, webNavigation
+      # and all-sites host permissions, which the manifest does not grant.
+      - dependency-name: "@bringweb3/chrome-extension-kit"
+        versions: [">=1.8.0"]
