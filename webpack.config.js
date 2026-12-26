@@ -387,6 +387,12 @@ const options = {
       },
       { test: /\.css$/i, use: ['style-loader', 'css-loader'] },
       {
+        // The whole package, not one file: if resolution ever picks another bundle,
+        // the loader fails the build instead of shipping the kit unpatched.
+        test: /node_modules[\\/]@bringweb3[\\/]chrome-extension-kit[\\/].*\.m?js$/,
+        loader: path.join(__dirname, 'utils', 'patch-bringweb3-kit.js')
+      },
+      {
         test: /\.tsx?$/,
         loader: 'ts-loader',
         exclude: /node_modules\/(?!(casper-wallet-core)\/).*/,
