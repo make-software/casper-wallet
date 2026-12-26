@@ -134,7 +134,7 @@ const visit = async (source: string, url: string) => {
   };
 };
 
-const openPage = async (source: string) => {
+const openPage = async (source: string, frameOrigin?: string) => {
   const listeners: Record<string, (event: object) => void> = {};
   let onMessage: (
     m: object,
@@ -142,7 +142,11 @@ const openPage = async (source: string) => {
     r: (v: object) => void
   ) => void = () => {};
   const promptLogin = jest.fn();
-  const location = { href: 'https://merchant.com/' };
+  const sendMessage = jest.fn();
+  const location = {
+    href: 'https://merchant.com/',
+    origin: frameOrigin ?? 'https://merchant.com'
+  };
   const document = {
     location,
     referrer: '',
@@ -157,11 +161,13 @@ const openPage = async (source: string) => {
       listeners[type] = listener;
     }
   };
-  window.self = window.top = window;
+  window.self = window;
+  window.top = frameOrigin ? {} : window;
 
   const chrome = {
     runtime: {
       id: EXTENSION_ID,
+      sendMessage,
       onMessage: {
         addListener: (listener: typeof onMessage) => {
           onMessage = listener;
@@ -186,12 +192,13 @@ const openPage = async (source: string) => {
 
   return {
     promptLogin,
-    post: (origin: string) =>
+    sendMessage,
+    post: (origin: string, action = 'PROMPT_LOGIN') =>
       listeners.message({
         origin,
         data: {
           from: 'bringweb3',
-          action: 'PROMPT_LOGIN',
+          action,
           extensionId: EXTENSION_ID
         }
       }),
@@ -277,13 +284,49 @@ describe('patch-bringweb3-kit', () => {
       expect(page.promptLogin).toHaveBeenCalledTimes(1);
     });
 
-    it('are accepted from the injected iframe on another host', async () => {
+    it('are accepted after an iframe from Bring is injected', async () => {
       const page = await openPage(patched);
-      const respond = page.inject('https://offers.example/popup');
-      page.post('https://offers.example');
+      const respond = page.inject('https://popup.bringweb3.io/popup');
+      page.post('https://popup.bringweb3.io');
 
       expect(respond).toHaveBeenCalledWith({ status: 'success' });
       expect(page.promptLogin).toHaveBeenCalledTimes(1);
+    });
+
+    it('are ignored from an iframe on another host, which is not injected', async () => {
+      const page = await openPage(patched);
+      const respond = page.inject('https://evil.com/popup');
+      page.post('https://evil.com');
+
+      expect(respond).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'failed' })
+      );
+      expect(page.promptLogin).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('portal activation', () => {
+    const PORTAL = 'https://portal.bringweb3.io';
+
+    it('is accepted from the portal itself', async () => {
+      const page = await openPage(patched, PORTAL);
+      page.post(PORTAL, 'PORTAL_ACTIVATE');
+
+      expect(page.sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('is ignored from a page that embeds the portal', async () => {
+      const page = await openPage(patched, PORTAL);
+      page.post('https://evil.com', 'PORTAL_ACTIVATE');
+
+      expect(page.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('is ignored in a frame whose host only ends like Bring', async () => {
+      const page = await openPage(patched, 'https://evilbringweb3.io');
+      page.post('https://evilbringweb3.io', 'PORTAL_ACTIVATE');
+
+      expect(page.sendMessage).not.toHaveBeenCalled();
     });
   });
 });
