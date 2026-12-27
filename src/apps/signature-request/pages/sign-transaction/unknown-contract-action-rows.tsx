@@ -4,6 +4,7 @@ import {
   ITxSignatureRequestWasmAction,
   ITxSignatureRequestWasmProxyAction,
   isTxSignatureRequestUnknownContractAction,
+  isTxSignatureRequestWasmAction,
   isTxSignatureRequestWasmProxyAction
 } from 'casper-wallet-core';
 import React, { type JSX, useEffect, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import { DeployIcon } from '@src/constants';
 
 import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
 
+import { getSpendingLimitText } from '@signature-request/pages/sign-transaction/cspr-amount-text';
 import {
   AlignedFlexRowContainer,
   ArgEntry,
@@ -65,6 +67,16 @@ export const UnknownContractActionRows = ({
 
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Small}>
+      {isTxSignatureRequestWasmAction(action) && (
+        <AlignedFlexRowContainer gap={SpacingSize.Small}>
+          <Typography type="captionRegular" color="contentSecondary">
+            <Trans t={t}>Can spend up to</Trans>
+          </Typography>
+          <Typography type="captionHash" color="contentPrimary">
+            {getSpendingLimitText(action.spendingLimit, t)}
+          </Typography>
+        </AlignedFlexRowContainer>
+      )}
       <div
         ref={contentRef}
         style={{
