@@ -27,6 +27,10 @@ import { NftActionsRows } from '@popup/pages/deploy-details/components/action-ro
 import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
 import { AssociatedKeysActionRows } from '@signature-request/pages/sign-transaction/associated-keys-action-rows';
 import { getAssociatedKeysTitle } from '@signature-request/pages/sign-transaction/associated-keys-view';
+import {
+  getAuctionEntryPointName,
+  getAuctionParties
+} from '@signature-request/pages/sign-transaction/auction-parties';
 import { getReservationRow } from '@signature-request/pages/sign-transaction/auction-reservations';
 import {
   Caption,
@@ -104,11 +108,14 @@ const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
     return 'Transfer';
   } else if (isTxSignatureRequestAssociatedKeysAction(action)) {
     return getAssociatedKeysTitle(action);
+  } else if (isTxSignatureRequestAuctionAction(action)) {
+    const entryPoint = getAuctionEntryPointName(action.entryPoint);
+
+    return DeployActionEntryPointNameMap[entryPoint] ?? entryPoint;
   } else if (
     isTxSignatureRequestCep18Action(action) ||
     isTxSignatureRequestNftAction(action) ||
     isTxSignatureRequestCasperMarketAction(action) ||
-    isTxSignatureRequestAuctionAction(action) ||
     isTxSignatureRequestUnknownContractAction(action) ||
     isTxSignatureRequestWasmProxyAction(action)
   ) {
@@ -153,11 +160,23 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
               action.contractPackageHash ?? action.contractHash ?? ''
             }
             entryPoint={
-              action.entryPoint.toLowerCase() as AuctionEntryPointType
+              getAuctionEntryPointName(
+                action.entryPoint
+              ) as AuctionEntryPointType
             }
             contractLink={action.contractLink}
             isAmountUnknown={!shouldShowActionAmount(action)}
           />
+          {getAuctionParties(action).map(party => (
+            <LeftAlignedFlexColumn key={party.label} gap={SpacingSize.Tiny}>
+              <Caption text={party.label} />
+              <KeyIdentity
+                accountKey={party.key}
+                keyType={party.keyType}
+                accountInfo={party.accountInfo}
+              />
+            </LeftAlignedFlexColumn>
+          ))}
           {action.reservations && (
             <>
               <Caption text="Reservations" />

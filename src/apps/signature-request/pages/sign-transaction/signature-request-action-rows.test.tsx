@@ -234,3 +234,46 @@ describe('SignatureRequestAction auction', () => {
     ).toMatch(/>Auction history card<.*>Other arguments<.*>data<.*>hello</);
   });
 });
+
+describe('SignatureRequestAction auction keys', () => {
+  const A = `01${'aa'.repeat(32)}`;
+  const keys = {
+    fromValidator: A,
+    fromValidatorKeyType: 'publicKey' as const,
+    fromValidatorAccountInfo: null,
+    toValidator: V,
+    toValidatorKeyType: 'publicKey' as const,
+    toValidatorAccountInfo: null
+  };
+
+  it.each(['change_bid_public_key', 'ChangeBidPublicKey'])(
+    'draws both keys of %s in full below the history card',
+    entryPoint => {
+      const html = renderAuction({
+        ...keys,
+        entryPoint,
+        reservations: null
+      });
+      const positions = [
+        '>Auction history card<',
+        '>Current key<',
+        `>${A}<`,
+        '>New key<',
+        `>${V}<`
+      ].map(text => html.indexOf(text));
+
+      expect(positions).not.toContain(-1);
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    }
+  );
+
+  it.each([
+    ['add_bid', 'Bidder'],
+    ['withdraw_bid', 'Bidder'],
+    ['activate_bid', 'Validator']
+  ])('draws the key of %s in full', (entryPoint, label) => {
+    expect(renderAuction({ ...keys, entryPoint, reservations: null })).toMatch(
+      new RegExp(`>Auction history card<.*>${label}<.*>${V}<`)
+    );
+  });
+});
