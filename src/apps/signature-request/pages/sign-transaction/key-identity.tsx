@@ -1,4 +1,4 @@
-import type { IAccountInfo } from 'casper-wallet-core';
+import type { AccountKeyType, IAccountInfo } from 'casper-wallet-core';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -48,21 +48,38 @@ const NameRow = ({ caption, name }: { caption: string; name: string }) => (
 /**
  * Draws the hash itself rather than through `AccountInfoRow`: a requester picks these
  * bytes, so they are never truncated or replaced by a known contract's name or icon.
+ * A contract key is never named or linked as an account, even when its bytes match one.
  */
 export const KeyIdentity: React.FC<{
   accountKey: string;
+  keyType?: AccountKeyType | null;
   accountInfo?: IAccountInfo | null;
   link?: string;
-}> = ({ accountKey, accountInfo, link }) => {
+}> = ({ accountKey, keyType, accountInfo, link }) => {
   const { t } = useTranslation();
   const accounts = useSelector(selectVaultAccounts);
   const contacts = useSelector(selectAllContacts);
   const { casperLiveUrl } = useSelector(selectApiConfigBasedOnActiveNetwork);
 
+  const isContract = keyType === 'contractHash';
   const isThisKey = ({ publicKey }: { publicKey: string }) =>
-    isSavedKeyOfAccount(publicKey, accountKey);
+    !isContract && isSavedKeyOfAccount(publicKey, accountKey);
   const accountName = accounts.find(isThisKey)?.name;
   const contactName = contacts.find(isThisKey)?.name;
+  // A `Key::Hash` may be a package or a contract, so no explorer route can be assumed.
+  const href = isContract
+    ? link
+    : (link ??
+      accountInfo?.explorerLink ??
+      getBlockExplorerAccountUrl(casperLiveUrl, accountKey));
+  const hash = (
+    <Hash
+      value={accountKey}
+      variant={HashVariant.CaptionHash}
+      color={href ? 'contentAction' : 'contentPrimary'}
+      withCopyOnSelfClick={false}
+    />
+  );
 
   return (
     <>
@@ -73,24 +90,20 @@ export const KeyIdentity: React.FC<{
           <Avatar publicKey={accountKey} size={20} borderRadius={2} />
         )}
         <HashCell>
-          <Link
-            color="inherit"
-            href={
-              link ??
-              accountInfo?.explorerLink ??
-              getBlockExplorerAccountUrl(casperLiveUrl, accountKey)
-            }
-            target="_blank"
-          >
-            <Hash
-              value={accountKey}
-              variant={HashVariant.CaptionHash}
-              color="contentAction"
-              withCopyOnSelfClick={false}
-            />
-          </Link>
+          {href ? (
+            <Link color="inherit" href={href} target="_blank">
+              {hash}
+            </Link>
+          ) : (
+            hash
+          )}
         </HashCell>
       </AlignedFlexRow>
+      {isContract && (
+        <Typography type="captionRegular" color="contentSecondary">
+          {t('Contract')}
+        </Typography>
+      )}
       {accountName && (
         <NameRow caption={t('Your account')} name={accountName} />
       )}

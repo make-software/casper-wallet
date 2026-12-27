@@ -31,7 +31,11 @@ export const Caption = ({ text }: { text: string }) => {
 export const PartyRow = ({ party }: { party: ISignatureParty }) => (
   <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
     <Caption text={party.label} />
-    <KeyIdentity accountKey={party.key} accountInfo={party.accountInfo} />
+    <KeyIdentity
+      accountKey={party.key}
+      keyType={party.keyType}
+      accountInfo={party.accountInfo}
+    />
   </LeftAlignedFlexColumn>
 );
 

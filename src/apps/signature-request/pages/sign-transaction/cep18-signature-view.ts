@@ -49,6 +49,7 @@ export const getCep18SignatureRows = (
         ? {
             label: labels.recipient,
             key: recipientKey,
+            keyType: action.recipientKeyType,
             accountInfo: action.recipientAccountInfo
           }
         : null,
@@ -57,6 +58,7 @@ export const getCep18SignatureRows = (
         ? {
             label: labels.owner,
             key: ownerKey,
+            keyType: action.ownerKeyType,
             accountInfo: action.ownerAccountInfo
           }
         : null,

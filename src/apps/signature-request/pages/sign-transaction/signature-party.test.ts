@@ -16,7 +16,18 @@ describe('getNftOwnerParty', () => {
   it('returns the owner the token moves from', () => {
     expect(
       getNftOwnerParty(action({ ownerKey: B, ownerKeyType: 'publicKey' }))
-    ).toEqual({ label: 'owned by', key: B, accountInfo: null });
+    ).toEqual({
+      label: 'owned by',
+      key: B,
+      keyType: 'publicKey',
+      accountInfo: null
+    });
+  });
+
+  it('carries the key type of a contract owner', () => {
+    expect(
+      getNftOwnerParty(action({ ownerKey: B, ownerKeyType: 'contractHash' }))
+    ).toHaveProperty('keyType', 'contractHash');
   });
 
   it('returns null without an owner', () => {

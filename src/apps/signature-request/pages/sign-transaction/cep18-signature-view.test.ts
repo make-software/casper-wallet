@@ -35,9 +35,14 @@ const action = (
 
 const AMOUNT = { value: '5', symbol: 'TKN', fiat: '' };
 
-const party = (label: string, key: string) => ({
+const party = (
+  label: string,
+  key: string,
+  keyType: string | null = 'accountHash'
+) => ({
   label,
   key,
+  keyType,
   accountInfo: null
 });
 
@@ -58,7 +63,7 @@ describe('getCep18SignatureRows', () => {
     );
 
     expect(rows.counterparty).toEqual(party('to', A));
-    expect(rows.owner).toEqual(party('from', B));
+    expect(rows.owner).toEqual(party('from', B, null));
   });
 
   it('names the spender of an approval', () => {
@@ -98,7 +103,7 @@ describe('getCep18SignatureRows', () => {
 
     expect(rows.amountLabel).toBe('of');
     expect(rows.counterparty).toBeNull();
-    expect(rows.owner).toEqual(party('owned by', B));
+    expect(rows.owner).toEqual(party('owned by', B, null));
   });
 
   it.each([
@@ -121,6 +126,20 @@ describe('getCep18SignatureRows', () => {
     );
 
     expect(rows.amount).toBeNull();
+  });
+
+  it('carries the key types of the recipient and the owner', () => {
+    const rows = getCep18SignatureRows(
+      action({
+        entryPoint: 'transfer_from',
+        recipientKeyType: 'contractHash',
+        ownerKey: B,
+        ownerKeyType: 'publicKey'
+      })
+    );
+
+    expect(rows.counterparty).toEqual(party('to', A, 'contractHash'));
+    expect(rows.owner).toEqual(party('from', B, 'publicKey'));
   });
 
   it('reports other arguments', () => {
