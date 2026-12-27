@@ -1,6 +1,13 @@
-import type { ITxSignatureRequestCsprAmount } from 'casper-wallet-core';
+import type {
+  ITxSignatureRequestBurn,
+  ITxSignatureRequestCsprAmount
+} from 'casper-wallet-core';
 
-import { formatCsprAmountText, getSpendingLimitText } from './cspr-amount-text';
+import {
+  formatCsprAmountText,
+  getBurnRows,
+  getSpendingLimitText
+} from './cspr-amount-text';
 
 const identity = (key: string) => key;
 
@@ -39,5 +46,34 @@ describe('getSpendingLimitText', () => {
     expect(getSpendingLimitText(null, key => `T:${key}`)).toBe(
       'T:No limit (custom payment)'
     );
+  });
+});
+
+describe('getBurnRows', () => {
+  const burn = (
+    fiatAmount: string,
+    sourcePurse: string | null
+  ): ITxSignatureRequestBurn => ({ ...limit('5', fiatAmount), sourcePurse });
+
+  it('names the main purse when no source purse is given', () => {
+    expect(getBurnRows(burn('$0.10', null), identity)).toEqual({
+      amount: '5 CSPR ($0.10)',
+      source: 'from your main purse',
+      sourcePurse: null
+    });
+  });
+
+  it('returns another source purse for drawing as a URef', () => {
+    const sourcePurse = `uref-${'ab'.repeat(32)}-007`;
+
+    expect(getBurnRows(burn('', sourcePurse), identity)).toEqual({
+      amount: '5 CSPR',
+      source: null,
+      sourcePurse
+    });
+  });
+
+  it('has no rows without a burn', () => {
+    expect(getBurnRows(null, identity)).toBeNull();
   });
 });

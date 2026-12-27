@@ -14,7 +14,10 @@ import { DeployIcon } from '@src/constants';
 
 import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
 
-import { getSpendingLimitText } from '@signature-request/pages/sign-transaction/cspr-amount-text';
+import {
+  getBurnRows,
+  getSpendingLimitText
+} from '@signature-request/pages/sign-transaction/cspr-amount-text';
 import {
   AlignedFlexRowContainer,
   ArgEntry,
@@ -65,6 +68,10 @@ export const UnknownContractActionRows = ({
     }
   }, [action.type]);
 
+  const burnRows = isTxSignatureRequestUnknownContractAction(action)
+    ? getBurnRows(action.burn, t)
+    : null;
+
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Small}>
       {isTxSignatureRequestWasmAction(action) && (
@@ -76,6 +83,31 @@ export const UnknownContractActionRows = ({
             {getSpendingLimitText(action.spendingLimit, t)}
           </Typography>
         </AlignedFlexRowContainer>
+      )}
+      {burnRows && (
+        <LeftAlignedFlexColumn gap={SpacingSize.Small}>
+          <AlignedFlexRowContainer gap={SpacingSize.Small}>
+            <Typography type="captionRegular" color="contentSecondary">
+              <Trans t={t}>Burns</Trans>
+            </Typography>
+            <Typography type="captionHash" color="contentPrimary">
+              {burnRows.amount}
+            </Typography>
+          </AlignedFlexRowContainer>
+          {burnRows.source && (
+            <Typography type="captionRegular" color="contentSecondary">
+              {burnRows.source}
+            </Typography>
+          )}
+          {burnRows.sourcePurse && (
+            <Hash
+              value={burnRows.sourcePurse}
+              variant={HashVariant.CaptionHash}
+              label={'Uref'}
+              color="contentPrimary"
+            />
+          )}
+        </LeftAlignedFlexColumn>
       )}
       <div
         ref={contentRef}
@@ -166,6 +198,21 @@ export const UnknownContractActionRows = ({
               )}
             </AlignedFlexRowContainer>
           )}
+          {isTxSignatureRequestUnknownContractAction(action) &&
+            action.namedKey && (
+              <AlignedFlexRowContainer gap={SpacingSize.Small}>
+                <Typography type="captionRegular" color="contentSecondary">
+                  <Trans t={t}>Named key</Trans>
+                </Typography>
+                <Typography
+                  type="captionHash"
+                  color="contentPrimary"
+                  overflowWrap
+                >
+                  {action.namedKey}
+                </Typography>
+              </AlignedFlexRowContainer>
+            )}
           <SignatureRequestArgs
             args={action.args}
             renderCustomValue={renderCustomValue}

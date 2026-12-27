@@ -1,4 +1,7 @@
-import type { ITxSignatureRequestCsprAmount } from 'casper-wallet-core';
+import type {
+  ITxSignatureRequestBurn,
+  ITxSignatureRequestCsprAmount
+} from 'casper-wallet-core';
 import type { Maybe } from 'casper-wallet-core/src/typings/common';
 
 export const formatCsprAmountText = (
@@ -17,3 +20,24 @@ export const getSpendingLimitText = (
         spendingLimit.fiatAmount
       )
     : translate('No limit (custom payment)');
+
+export interface IBurnRows {
+  amount: string;
+  source: string | null;
+  sourcePurse: string | null;
+}
+
+export const getBurnRows = (
+  burn: Maybe<ITxSignatureRequestBurn>,
+  translate: (key: string) => string
+): IBurnRows | null =>
+  burn
+    ? {
+        amount: formatCsprAmountText(
+          burn.formattedDecimalAmount,
+          burn.fiatAmount
+        ),
+        source: burn.sourcePurse ? null : translate('from your main purse'),
+        sourcePurse: burn.sourcePurse
+      }
+    : null;

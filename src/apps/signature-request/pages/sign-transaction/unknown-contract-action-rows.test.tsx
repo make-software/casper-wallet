@@ -1,4 +1,5 @@
 import type {
+  ITxSignatureRequestUnknownContractAction,
   ITxSignatureRequestWasmAction,
   ITxSignatureRequestWasmProxyAction
 } from 'casper-wallet-core';
@@ -21,13 +22,20 @@ jest.mock('@libs/layout', () => jest.requireActual('@libs/layout/containers'));
 jest.mock('@libs/ui/components', () => ({
   ...jest.requireActual('@libs/ui/components/typography/typography'),
   ...jest.requireActual('@libs/ui/components/hash/hash'),
-  SvgIcon: () => null
+  SvgIcon: () => null,
+  CopyToClipboard: ({
+    renderContent
+  }: {
+    renderContent: (props: { isClicked: boolean }) => React.ReactNode;
+  }) => <>{renderContent({ isClicked: false })}</>
 }));
 jest.mock('@libs/ui/components/account-info-icon/account-info-icon', () => ({
   AccountInfoIcon: () => null
 }));
 jest.mock('@libs/ui/components/portal-tooltip/portal-tooltip', () => ({
-  PortalTooltip: () => null
+  PortalTooltip: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  )
 }));
 jest.mock('@popup/pages/deploy-details/components/common', () => ({
   SimpleContainer: ({ children }: { children: React.ReactNode }) => (
@@ -93,5 +101,87 @@ describe('UnknownContractActionRows spending limit', () => {
 
     expect(markup).toContain('WASM transaction');
     expect(markup).not.toContain('Can spend up to');
+  });
+});
+
+describe('UnknownContractActionRows burn and named key', () => {
+  const unknownAction = (
+    overrides: Partial<ITxSignatureRequestUnknownContractAction>
+  ) =>
+    ({
+      type: 'UNKNOWN',
+      args: {},
+      contractName: '',
+      contractPackageHash: null,
+      contractHash: null,
+      contractLink: null,
+      iconUrl: null,
+      namedKey: null,
+      burn: null,
+      ...overrides
+    }) as unknown as ITxSignatureRequestUnknownContractAction;
+
+  const renderCard = (
+    overrides: Partial<ITxSignatureRequestUnknownContractAction>
+  ) =>
+    render(
+      <UnknownContractActionRows
+        title="Burn"
+        action={unknownAction(overrides)}
+      />
+    );
+
+  const burn = {
+    amount: '5000000000',
+    decimalAmount: '5',
+    formattedDecimalAmount: '5',
+    fiatAmount: '$0.10',
+    decimals: 9,
+    symbol: 'CSPR',
+    sourcePurse: null
+  };
+
+  it('shows the amount and the main purse above the collapsible area', () => {
+    const markup = renderCard({ burn });
+
+    const label = markup.indexOf('Burns');
+    const amount = markup.indexOf('5 CSPR ($0.10)');
+    const source = markup.indexOf('from your main purse');
+    const collapsible = markup.indexOf('max-height:116px');
+
+    expect(label).toBeGreaterThan(-1);
+    expect(amount).toBeGreaterThan(label);
+    expect(source).toBeGreaterThan(amount);
+    expect(collapsible).toBeGreaterThan(source);
+  });
+
+  it('shows another source purse in full above the collapsible area', () => {
+    const sourcePurse = `uref-${'ab'.repeat(32)}-007`;
+
+    const markup = renderCard({ burn: { ...burn, sourcePurse } });
+
+    const purse = markup.indexOf(sourcePurse);
+
+    expect(purse).toBeGreaterThan(-1);
+    expect(markup.indexOf('max-height:116px')).toBeGreaterThan(purse);
+    expect(markup).not.toContain('from your main purse');
+  });
+
+  it('has no burn rows without a burn', () => {
+    const markup = renderCard({});
+
+    expect(markup).not.toContain('Burns');
+    expect(markup).not.toContain('from your main purse');
+  });
+
+  it('names the targeted named key', () => {
+    const markup = renderCard({ namedKey: 'my_vault' });
+
+    expect(markup).toContain('Named key');
+    expect(markup).toContain('my_vault');
+  });
+
+  it('has no named key row without one', () => {
+    expect(renderCard({})).not.toContain('Named key');
   });
 });
