@@ -1,6 +1,7 @@
 import type {
   ITxSignatureRequestBurn,
-  ITxSignatureRequestCsprAmount
+  ITxSignatureRequestCsprAmount,
+  ITxSignatureRequestWasmProxyAction
 } from 'casper-wallet-core';
 import type { Maybe } from 'casper-wallet-core/src/typings/common';
 
@@ -20,6 +21,19 @@ export const getSpendingLimitText = (
         spendingLimit.fiatAmount
       )
     : translate('No limit (custom payment)');
+
+export const getAttachedValueText = (
+  action: Pick<
+    ITxSignatureRequestWasmProxyAction,
+    'attachedValue' | 'formattedAttachedValue' | 'attachedValueFiat'
+  >
+): string | null =>
+  action.attachedValue === null
+    ? null
+    : formatCsprAmountText(
+        action.formattedAttachedValue ?? '',
+        action.attachedValueFiat ?? ''
+      );
 
 export interface IBurnRows {
   amount: string;

@@ -5,6 +5,7 @@ import type {
 
 import {
   formatCsprAmountText,
+  getAttachedValueText,
   getBurnRows,
   getSpendingLimitText
 } from './cspr-amount-text';
@@ -75,5 +76,33 @@ describe('getBurnRows', () => {
 
   it('has no rows without a burn', () => {
     expect(getBurnRows(null, identity)).toBeNull();
+  });
+});
+
+describe('getAttachedValueText', () => {
+  it.each([
+    ['with fiat', '3000000000', '3', '$0.06', '3 CSPR ($0.06)'],
+    ['without a rate', '3000000000', '3', '', '3 CSPR']
+  ])(
+    'formats an attached value %s',
+    (_, attachedValue, formattedAttachedValue, attachedValueFiat, expected) => {
+      expect(
+        getAttachedValueText({
+          attachedValue,
+          formattedAttachedValue,
+          attachedValueFiat
+        })
+      ).toBe(expected);
+    }
+  );
+
+  it('has no text without an attached value', () => {
+    expect(
+      getAttachedValueText({
+        attachedValue: null,
+        formattedAttachedValue: null,
+        attachedValueFiat: null
+      })
+    ).toBeNull();
   });
 });

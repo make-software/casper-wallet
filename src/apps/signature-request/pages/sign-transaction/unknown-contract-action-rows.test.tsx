@@ -92,7 +92,9 @@ describe('UnknownContractActionRows spending limit', () => {
       contractName: '',
       contractPackageHash: 'cd'.repeat(32),
       contractHash: null,
-      contractLink: null
+      contractLink: null,
+      proxyArgs: {},
+      attachedValue: null
     } as unknown as ITxSignatureRequestWasmProxyAction;
 
     const markup = render(
@@ -183,5 +185,70 @@ describe('UnknownContractActionRows burn and named key', () => {
 
   it('has no named key row without one', () => {
     expect(renderCard({})).not.toContain('Named key');
+  });
+});
+
+describe('UnknownContractActionRows WASM proxy', () => {
+  const stringArg = (value: string) => ({ type: 'string', value });
+
+  const renderCard = (overrides: Partial<ITxSignatureRequestWasmProxyAction>) =>
+    render(
+      <UnknownContractActionRows
+        title="Proxy"
+        action={
+          {
+            type: 'WASM_PROXY',
+            args: { amount: stringArg('target-value') },
+            proxyArgs: {},
+            contractName: '',
+            contractPackageHash: 'cd'.repeat(32),
+            contractHash: null,
+            contractLink: null,
+            attachedValue: null,
+            formattedAttachedValue: null,
+            attachedValueFiat: null,
+            ...overrides
+          } as unknown as ITxSignatureRequestWasmProxyAction
+        }
+      />
+    );
+
+  it('shows the attached CSPR above the collapsible area', () => {
+    const markup = renderCard({
+      attachedValue: '3000000000',
+      formattedAttachedValue: '3',
+      attachedValueFiat: '$0.06'
+    });
+
+    const label = markup.indexOf('Attaches');
+    const amount = markup.indexOf('3 CSPR ($0.06)');
+    const collapsible = markup.indexOf('max-height:116px');
+
+    expect(label).toBeGreaterThan(-1);
+    expect(amount).toBeGreaterThan(label);
+    expect(collapsible).toBeGreaterThan(amount);
+  });
+
+  it('has no attached CSPR row without an attached value', () => {
+    expect(renderCard({})).not.toContain('Attaches');
+  });
+
+  it('lists the proxy arguments under a caption after the target arguments', () => {
+    const markup = renderCard({
+      proxyArgs: { refund: stringArg('proxy-value') }
+    } as unknown as Partial<ITxSignatureRequestWasmProxyAction>);
+
+    const target = markup.indexOf('target-value');
+    const caption = markup.indexOf('Arguments to the proxy');
+    const refund = markup.indexOf('refund');
+
+    expect(target).toBeGreaterThan(-1);
+    expect(caption).toBeGreaterThan(target);
+    expect(refund).toBeGreaterThan(caption);
+    expect(markup).toContain('proxy-value');
+  });
+
+  it('has no proxy caption without proxy arguments', () => {
+    expect(renderCard({})).not.toContain('Arguments to the proxy');
   });
 });

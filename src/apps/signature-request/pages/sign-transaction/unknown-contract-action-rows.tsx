@@ -15,6 +15,7 @@ import { DeployIcon } from '@src/constants';
 import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
 
 import {
+  getAttachedValueText,
   getBurnRows,
   getSpendingLimitText
 } from '@signature-request/pages/sign-transaction/cspr-amount-text';
@@ -71,6 +72,9 @@ export const UnknownContractActionRows = ({
   const burnRows = isTxSignatureRequestUnknownContractAction(action)
     ? getBurnRows(action.burn, t)
     : null;
+  const attachedValueText = isTxSignatureRequestWasmProxyAction(action)
+    ? getAttachedValueText(action)
+    : null;
 
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Small}>
@@ -81,6 +85,16 @@ export const UnknownContractActionRows = ({
           </Typography>
           <Typography type="captionHash" color="contentPrimary">
             {getSpendingLimitText(action.spendingLimit, t)}
+          </Typography>
+        </AlignedFlexRowContainer>
+      )}
+      {attachedValueText && (
+        <AlignedFlexRowContainer gap={SpacingSize.Small}>
+          <Typography type="captionRegular" color="contentSecondary">
+            <Trans t={t}>Attaches</Trans>
+          </Typography>
+          <Typography type="captionHash" color="contentPrimary">
+            {attachedValueText}
           </Typography>
         </AlignedFlexRowContainer>
       )}
@@ -219,6 +233,18 @@ export const UnknownContractActionRows = ({
             showInFull={showInFull}
             orderArgs={orderArgs}
           />
+          {isTxSignatureRequestWasmProxyAction(action) &&
+            Object.keys(action.proxyArgs).length > 0 && (
+              <>
+                <Typography type="captionRegular" color="contentSecondary">
+                  <Trans t={t}>Arguments to the proxy</Trans>
+                </Typography>
+                <SignatureRequestArgs
+                  args={action.proxyArgs}
+                  showInFull={showInFull}
+                />
+              </>
+            )}
         </SimpleContainer>
       </div>
 
