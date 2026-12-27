@@ -13,7 +13,7 @@ import {
 import { log } from '@background/wallet-repositories';
 
 import { createAsymmetricKeys } from '@libs/crypto/create-asymmetric-key';
-import { Account } from '@libs/types/account';
+import { Account, HardwareWalletType } from '@libs/types/account';
 
 import { getDateForDeploy, sendSignedTx, signTx } from './index';
 
@@ -22,6 +22,13 @@ const mockPutTransaction = jest.fn();
 const mockPutDeploy = jest.fn();
 const mockSetReferrer = jest.fn();
 const mockSetCustomHeaders = jest.fn();
+const mockLedgerSign = jest.fn();
+
+jest.mock('../ledger', () => ({
+  ledger: {
+    getSignedTransaction: (...args: unknown[]) => mockLedgerSign(...args)
+  }
+}));
 
 // Only the RPC transport is faked, so the tests exercise the real repository logic.
 jest.mock('casper-js-sdk', () => ({
@@ -204,6 +211,24 @@ describe('deployer-service', () => {
       await expect(signTx(tx, keys, account)).rejects.toThrow(
         'Missing secret key'
       );
+    });
+
+    it('signs on a Ledger when there is no deploy fallback', async () => {
+      const { publicKeyHex } = generateKeyPairFixture();
+      const keys = createAsymmetricKeys(publicKeyHex, '');
+      const account = accountFixture({
+        publicKey: publicKeyHex,
+        derivationIndex: 0,
+        hardware: HardwareWalletType.Ledger
+      });
+      const tx = txFromDeployFixture();
+      const deviceSigned = { approvals: [{}] };
+      mockLedgerSign.mockResolvedValue(deviceSigned);
+
+      await expect(signTx(tx, keys, account)).resolves.toBe(deviceSigned);
+      expect(mockLedgerSign).toHaveBeenCalledTimes(1);
+      expect(mockLedgerSign.mock.calls[0][0]).toBe(tx);
+      expect(mockLedgerSign.mock.calls[0][2]).toBeUndefined();
     });
   });
 });

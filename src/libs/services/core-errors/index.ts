@@ -51,7 +51,7 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
   'errors:fallback-deploy-mismatch': {
     message: 'Ledger signing stopped',
     description:
-      'The transaction for older Ledger apps didn’t match the one you approved, so nothing was signed. Update the Casper app on your Ledger and try again.'
+      'The transaction for older Ledger apps didn’t match the one you approved, so nothing was signed. Please start the transaction again.'
   },
   'errors:flow-runner-account-mismatch': {
     message: 'Account changed midway',
@@ -142,7 +142,7 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
   'errors:token-decimals-mismatch': {
     message: 'Token data doesn’t match',
     description:
-      'This token’s contract reports different decimals than Casper Wallet shows, so the amount could be wrong. Nothing was sent.'
+      'This token’s contract reports different decimals than Casper Wallet shows, so the amount could be wrong.'
   },
   'errors:transaction-settlement-timeout': {
     message: 'Still waiting on the network',
@@ -176,7 +176,7 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
   'errors:unverified-token-decimals': {
     message: 'Couldn’t verify the token',
     description:
-      'Casper Wallet couldn’t read this token’s decimals from the network, so it won’t sign. Nothing was sent. Try again later.'
+      'Casper Wallet couldn’t read this token’s decimals from the network, so it won’t sign. Try again later.'
   }
 };
 

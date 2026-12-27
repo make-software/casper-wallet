@@ -189,17 +189,17 @@ describe('v2.2.0 refusals', () => {
   const decimalsMismatchCopy = {
     header: 'Token data doesn’t match',
     content:
-      'This token’s contract reports different decimals than Casper Wallet shows, so the amount could be wrong. Nothing was sent.'
+      'This token’s contract reports different decimals than Casper Wallet shows, so the amount could be wrong.'
   };
   const decimalsUnverifiedCopy = {
     header: 'Couldn’t verify the token',
     content:
-      'Casper Wallet couldn’t read this token’s decimals from the network, so it won’t sign. Nothing was sent. Try again later.'
+      'Casper Wallet couldn’t read this token’s decimals from the network, so it won’t sign. Try again later.'
   };
   const fallbackCopy = {
     header: 'Ledger signing stopped',
     content:
-      'The transaction for older Ledger apps didn’t match the one you approved, so nothing was signed. Update the Casper app on your Ledger and try again.'
+      'The transaction for older Ledger apps didn’t match the one you approved, so nothing was signed. Please start the transaction again.'
   };
 
   it.each<[string, unknown, { header: string; content: string }]>([

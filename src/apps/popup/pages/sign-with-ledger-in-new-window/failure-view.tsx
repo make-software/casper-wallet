@@ -20,8 +20,8 @@ interface IFailureViewProps {
 }
 
 /**
- * Shown when a flow fails after the device has signed — an RPC rejection, a node timeout, a
- * balance problem found on submission. Device-side failures go to `LedgerConnectionView`.
+ * Shown when a flow fails for a reason the device cannot show — a refusal before signing, an RPC
+ * rejection, a node timeout. Device-side failures go to `LedgerConnectionView`.
  */
 export const FailureView: React.FC<IFailureViewProps> = ({
   header,

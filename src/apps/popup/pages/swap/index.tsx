@@ -105,12 +105,13 @@ export const SwapPage = () => {
     visibleStep === SwapSteps.Confirm
   );
 
-  const { submit, parkLedgerPayload, flowState, isProcessing } = useSwapSubmit({
-    review,
-    onSubmitted: () => setSwapStep(SwapSteps.Success),
-    // A software-key account never emits a `ledger` event.
-    onLedgerStep: () => setSwapStep(SwapSteps.ConfirmWithLedger)
-  });
+  const { submit, parkLedgerPayload, flowState, isProcessing, isSubmitted } =
+    useSwapSubmit({
+      review,
+      onSubmitted: () => setSwapStep(SwapSteps.Success),
+      // A software-key account never emits a `ledger` event.
+      onLedgerStep: () => setSwapStep(SwapSteps.ConfirmWithLedger)
+    });
 
   // Mounted unconditionally: it opens the permission window itself when the device needs it.
   const {
@@ -248,7 +249,7 @@ export const SwapPage = () => {
         <Button
           color={isLedgerAccount ? 'primaryRed' : 'primaryBlue'}
           type="button"
-          disabled={isSubmitButtonDisable || isProcessing}
+          disabled={isSubmitButtonDisable || isProcessing || isSubmitted}
           onClick={isLedgerAccount ? makeSubmitLedgerAction() : submit}
         >
           {isProcessing ? (

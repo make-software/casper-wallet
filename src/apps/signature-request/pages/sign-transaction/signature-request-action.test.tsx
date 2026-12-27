@@ -1,0 +1,92 @@
+import type {
+  ITxSignatureRequest,
+  ITxSignatureRequestCasperMarketAction
+} from 'casper-wallet-core';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ThemeProvider } from 'styled-components';
+
+import { lightTheme } from '@libs/ui/theme-config';
+
+import { SignatureRequestAction } from './signature-request-action';
+
+// The real modules need a store and an extension context; only the amount matters here.
+jest.mock('@popup/pages/deploy-details/components/common', () => ({
+  AmountRow: ({ amount, symbol }: { amount: string; symbol: string }) => (
+    <span>{`${amount} ${symbol}`}</span>
+  ),
+  ContractInfoRow: () => null,
+  NftInfoRow: () => null,
+  SimpleContainer: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  )
+}));
+jest.mock('@libs/ui/components/account-info-row/account-info-row', () => ({
+  AccountInfoRow: () => null
+}));
+jest.mock(
+  '@popup/pages/deploy-details/components/action-rows/default-action-rows',
+  () => ({ DefaultActionRows: () => null })
+);
+jest.mock(
+  '@popup/pages/deploy-details/components/action-rows/associated-action-rows',
+  () => ({ AssociatedActionRows: () => null })
+);
+jest.mock(
+  '@popup/pages/deploy-details/components/action-rows/native-transfer-action-rows',
+  () => ({ NativeTransferActionRows: () => null })
+);
+jest.mock(
+  '@popup/pages/deploy-details/components/action-rows/nft-actions-rows',
+  () => ({ NftActionsRows: () => null })
+);
+jest.mock('./unknown-contract-action-rows', () => ({
+  UnknownContractActionRows: () => null
+}));
+jest.mock('@libs/layout', () => jest.requireActual('@libs/layout/containers'));
+jest.mock('@libs/ui/components', () =>
+  jest.requireActual('@libs/ui/components/tile/tile')
+);
+
+const render = (amount: string) => {
+  const action: ITxSignatureRequestCasperMarketAction = {
+    type: 'CSPR_MARKET',
+    entryPoint: 'accept_offer',
+    isAmountUnknown: amount === 'N/A',
+    amount,
+    decimalAmount: amount,
+    formattedDecimalAmount: amount,
+    fiatAmount: '',
+    contractName: 'Market',
+    amountOfNFTs: 1,
+    offererHash: '',
+    offererHashType: 'publicKey',
+    offererAccountInfo: null,
+    collectionHash: '',
+    nftTokenIds: [],
+    nftTokenUrlsMap: {},
+    iconUrl: null,
+    contractPackageHash: null,
+    contractHash: null,
+    contractLink: null,
+    collectionName: null
+  };
+
+  return renderToStaticMarkup(
+    <ThemeProvider theme={lightTheme}>
+      <SignatureRequestAction
+        signatureRequest={{ action } as ITxSignatureRequest}
+      />
+    </ThemeProvider>
+  );
+};
+
+describe('SignatureRequestAction CSPR.market offer', () => {
+  it('shows a known amount', () => {
+    expect(render('1')).toContain('1 CSPR');
+  });
+
+  it('never prints an unreadable amount', () => {
+    expect(render('N/A')).not.toContain('N/A');
+  });
+});

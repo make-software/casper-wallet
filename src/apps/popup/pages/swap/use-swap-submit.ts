@@ -55,7 +55,12 @@ import {
 import { ledger } from '@libs/services/ledger';
 
 import {
+  SubmitGuardAction,
   SwapFlowOutcome,
+  canSubmit,
+  foldSubmitGuard,
+  initialSubmitGuard,
+  isSubmitLocked,
   resolveCancelReaction,
   resolveSwapFlowOutcome,
   resolveWrapFlowOutcome
@@ -80,6 +85,8 @@ export interface ISwapSubmitApi {
   parkLedgerPayload: () => Promise<void>;
   flowState: SwapSubmitState;
   isProcessing: boolean;
+  /** The reviewed trade already went out, so its CTA stays disabled. */
+  isSubmitted: boolean;
 }
 
 type SwapSubmitState =
@@ -109,8 +116,7 @@ export const useSwapSubmit = ({
   );
 
   // Set synchronously: before a runner exists, a second press would swap twice.
-  const isSubmittingRef = useRef(false);
-  const hasSubmittedRef = useRef(false);
+  const submitGuardRef = useRef(initialSubmitGuard);
   const subscriptionRef = useRef<Subscription | null>(null);
   // Pinned once `submit` starts, so a later `review` change can't retarget an in-flight flow.
   const runKindRef = useRef<'swap' | 'wrap' | null>(null);
@@ -160,9 +166,13 @@ export const useSwapSubmit = ({
     [clearParkedPayload]
   );
 
+  const updateSubmitGuard = useCallback((action: SubmitGuardAction) => {
+    submitGuardRef.current = foldSubmitGuard(submitGuardRef.current, action);
+  }, []);
+
   const reportFailure = useCallback(
     (error: unknown) => {
-      isSubmittingRef.current = false;
+      updateSubmitGuard({ type: 'release' });
 
       // The Ledger views render their own failures; reporting one here would double up.
       if (!isLedgerFailure(error)) {
@@ -181,18 +191,19 @@ export const useSwapSubmit = ({
         );
       }
     },
-    [navigate, t]
+    [navigate, t, updateSubmitGuard]
   );
 
   const applyOutcome = useCallback(
     (outcome: SwapFlowOutcome) => {
+      updateSubmitGuard({ type: 'outcome', outcome });
+
       switch (outcome.kind) {
         case 'sent': {
           // Every leg is the user's own transaction, so all of them belong in Activity.
           dispatchToMainStore(accountPendingDeployHashesChanged(outcome.hash));
 
           if (outcome.isSubmitted) {
-            hasSubmittedRef.current = true;
             clearParkedPayload();
             onSubmitted();
 
@@ -228,12 +239,14 @@ export const useSwapSubmit = ({
           break;
 
         case 'cancelled':
-          if (resolveCancelReaction(hasSubmittedRef.current) === 'ignore') {
+          if (
+            resolveCancelReaction(submitGuardRef.current.hasSubmitted) ===
+            'ignore'
+          ) {
             break;
           }
 
-          // Releasing the guard lets the user press the CTA again; the retry re-parks via the page.
-          isSubmittingRef.current = false;
+          // The guard has re-armed the CTA; the retry re-parks via the page.
           clearParkedPayload();
 
           break;
@@ -252,7 +265,8 @@ export const useSwapSubmit = ({
       onLedgerStep,
       onSubmitted,
       reportFailure,
-      supportsTransactionV1
+      supportsTransactionV1,
+      updateSubmitGuard
     ]
   );
 
@@ -292,12 +306,15 @@ export const useSwapSubmit = ({
   }, [deadline, isLedgerAccount, review, slippage]);
 
   const submit = useCallback(async () => {
-    if (isSubmittingRef.current || review == null || activeAccount == null) {
+    if (
+      !canSubmit(submitGuardRef.current, review) ||
+      review == null ||
+      activeAccount == null
+    ) {
       return;
     }
 
-    isSubmittingRef.current = true;
-    hasSubmittedRef.current = false;
+    updateSubmitGuard({ type: 'start', review });
 
     try {
       let signer: ICasperSigner;
@@ -327,7 +344,7 @@ export const useSwapSubmit = ({
             })
           );
 
-          isSubmittingRef.current = false;
+          updateSubmitGuard({ type: 'release' });
 
           return;
         }
@@ -381,7 +398,7 @@ export const useSwapSubmit = ({
 
         // Awaited so this call spans the flow: a Ledger resume keys off the outstanding action.
         await handle.done.catch(() => undefined);
-        isSubmittingRef.current = false;
+        updateSubmitGuard({ type: 'release' });
       } else {
         const runner = createSwapFlowRunner(deps);
         // Carries forward whatever the previous attempt recorded, so a retry after a failure
@@ -414,10 +431,10 @@ export const useSwapSubmit = ({
         subscriptionRef.current = subscription;
 
         await handle.done.catch(() => undefined);
-        isSubmittingRef.current = false;
+        updateSubmitGuard({ type: 'release' });
       }
     } catch (error) {
-      isSubmittingRef.current = false;
+      updateSubmitGuard({ type: 'release' });
 
       // The Ledger views render their own failures, and the hook that would run this handler
       // for a Ledger account swallows what it throws — so this must leave by the same door.
@@ -450,7 +467,8 @@ export const useSwapSubmit = ({
     review,
     slippage,
     supportsTransactionV1,
-    t
+    t,
+    updateSubmitGuard
   ]);
 
   const runKind = runKindRef.current ?? review?.kind ?? 'swap';
@@ -462,5 +480,7 @@ export const useSwapSubmit = ({
 
   const isProcessing = flowState.state.step === 'signing';
 
-  return { submit, parkLedgerPayload, flowState, isProcessing };
+  const isSubmitted = isSubmitLocked(submitGuardRef.current, review);
+
+  return { submit, parkLedgerPayload, flowState, isProcessing, isSubmitted };
 };
