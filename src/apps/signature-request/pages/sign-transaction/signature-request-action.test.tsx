@@ -39,6 +39,9 @@ jest.mock(
 jest.mock('./associated-keys-action-rows', () => ({
   AssociatedKeysActionRows: () => null
 }));
+jest.mock('./cep18-signature-action-rows', () => ({
+  Cep18SignatureActionRows: () => null
+}));
 jest.mock('./unknown-contract-action-rows', () => ({
   UnknownContractActionRows: () => null
 }));

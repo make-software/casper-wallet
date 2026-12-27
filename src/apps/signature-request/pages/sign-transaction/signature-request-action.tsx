@@ -1,6 +1,5 @@
 import {
   AuctionEntryPointType,
-  CEP18EntryPointType,
   CSPRMarketEntryPointType,
   ITxSignatureRequest,
   NFTEntryPointType,
@@ -20,7 +19,6 @@ import styled from 'styled-components';
 import { DeployActionEntryPointNameMap } from '@src/constants';
 
 import { AuctionActionRows } from '@popup/pages/deploy-details/components/action-rows/auction-action-rows';
-import { Cep18ActionRows } from '@popup/pages/deploy-details/components/action-rows/cep18-action-rows';
 import { CsprMarketActionRows } from '@popup/pages/deploy-details/components/action-rows/cspr-market-action-rows';
 import { NativeTransferActionRows } from '@popup/pages/deploy-details/components/action-rows/native-transfer-action-rows';
 import { NftActionsRows } from '@popup/pages/deploy-details/components/action-rows/nft-actions-rows';
@@ -28,6 +26,7 @@ import { NftActionsRows } from '@popup/pages/deploy-details/components/action-ro
 import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
 import { AssociatedKeysActionRows } from '@signature-request/pages/sign-transaction/associated-keys-action-rows';
 import { getAssociatedKeysTitle } from '@signature-request/pages/sign-transaction/associated-keys-view';
+import { Cep18SignatureActionRows } from '@signature-request/pages/sign-transaction/cep18-signature-action-rows';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 
 import { AlignedSpaceBetweenFlexRow } from '@libs/layout';
@@ -140,16 +139,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   if (isTxSignatureRequestCep18Action(action)) {
     return (
       <Container>
-        <Cep18ActionRows
-          title={title}
-          {...action}
-          entryPoint={action.entryPoint as CEP18EntryPointType}
-          contractPackageHash={
-            action.contractPackageHash ?? action.contractHash ?? ''
-          }
-          contractLink={action.contractLink}
-          isAmountUnknown={!shouldShowActionAmount(action)}
-        />
+        <Cep18SignatureActionRows title={title} action={action} />
       </Container>
     );
   }
