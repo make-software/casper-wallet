@@ -1,5 +1,7 @@
 import type {
+  IAuctionReservation,
   ITxSignatureRequest,
+  ITxSignatureRequestAuctionAction,
   ITxSignatureRequestNFTAction
 } from 'casper-wallet-core';
 import React from 'react';
@@ -60,7 +62,7 @@ jest.mock('@popup/pages/deploy-details/components/common', () => ({
 }));
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/auction-action-rows',
-  () => ({ AuctionActionRows: () => null })
+  () => ({ AuctionActionRows: () => <p>Auction history card</p> })
 );
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/cspr-market-action-rows',
@@ -142,5 +144,93 @@ describe('SignatureRequestAction NFT', () => {
 
   it('has no other arguments caption without arguments', () => {
     expect(render()).not.toContain('Other arguments');
+  });
+});
+
+const V = `01${'dd'.repeat(32)}`;
+const DELEGATORS = ['11', '22', '33'].map(byte => `01${byte.repeat(32)}`);
+
+const reservation = (delegator: string): IAuctionReservation => ({
+  delegatorKind: 'publicKey',
+  delegator,
+  delegatorAccountInfo: null,
+  validator: V,
+  validatorAccountInfo: null,
+  delegationRate: 10
+});
+
+const renderAuction = (
+  overrides: Partial<ITxSignatureRequestAuctionAction> = {}
+) => {
+  const action = {
+    type: 'AUCTION',
+    entryPoint: 'add_reservations',
+    contractName: 'Auction',
+    contractPackageHash: 'ff'.repeat(32),
+    contractHash: null,
+    contractLink: null,
+    isAmountUnknown: false,
+    amount: '0',
+    args: {},
+    reservations: DELEGATORS.map(reservation),
+    ...overrides
+  } as ITxSignatureRequestAuctionAction;
+
+  return renderToStaticMarkup(
+    <ThemeProvider theme={lightTheme}>
+      <SignatureRequestAction
+        signatureRequest={{ action } as ITxSignatureRequest}
+      />
+    </ThemeProvider>
+  );
+};
+
+describe('SignatureRequestAction auction', () => {
+  it('lists every reservation in call order below the history card', () => {
+    const html = renderAuction();
+    const positions = [
+      '>Auction history card<',
+      '>Reservations<',
+      ...DELEGATORS.map(key => `>${key}<`)
+    ].map(text => html.indexOf(text));
+
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(html.match(/>Delegator</g)).toHaveLength(3);
+    expect(html.match(/>Validator</g)).toHaveLength(3);
+    expect(html.match(/>Delegation rate</g)).toHaveLength(3);
+    expect(html).toContain('>10%<');
+  });
+
+  it('shows a purse delegator in full under its caption', () => {
+    const purse = 'cc'.repeat(32);
+
+    expect(
+      renderAuction({
+        reservations: [
+          { ...reservation(purse), delegatorKind: 'purse' as const }
+        ]
+      })
+    ).toMatch(new RegExp(`>Delegator<.*>Purse<.*>${purse}<.*>Validator<`));
+  });
+
+  it('has no rate for cancelled reservations', () => {
+    const html = renderAuction({
+      entryPoint: 'cancel_reservations',
+      reservations: [{ ...reservation(DELEGATORS[0]), delegationRate: null }]
+    });
+
+    expect(html).toContain('>Reservations<');
+    expect(html).not.toContain('Delegation rate');
+  });
+
+  it('has no reservations caption without reservations', () => {
+    expect(renderAuction({ reservations: null })).not.toContain('Reservations');
+  });
+
+  it('lists other arguments under their caption', () => {
+    expect(
+      renderAuction({ args: { data: { type: 'string', value: 'hello' } } })
+    ).toMatch(/>Auction history card<.*>Other arguments<.*>data<.*>hello</);
   });
 });

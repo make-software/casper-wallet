@@ -1,6 +1,7 @@
 import {
   AuctionEntryPointType,
   CSPRMarketEntryPointType,
+  IAuctionReservation,
   ITxSignatureRequest,
   NFTEntryPointType,
   isTxSignatureRequestAssociatedKeysAction,
@@ -26,11 +27,13 @@ import { NftActionsRows } from '@popup/pages/deploy-details/components/action-ro
 import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
 import { AssociatedKeysActionRows } from '@signature-request/pages/sign-transaction/associated-keys-action-rows';
 import { getAssociatedKeysTitle } from '@signature-request/pages/sign-transaction/associated-keys-view';
+import { getReservationRow } from '@signature-request/pages/sign-transaction/auction-reservations';
 import {
   Caption,
   Cep18SignatureActionRows,
   PartyRow
 } from '@signature-request/pages/sign-transaction/cep18-signature-action-rows';
+import { KeyIdentity } from '@signature-request/pages/sign-transaction/key-identity';
 import { getNftOwnerParty } from '@signature-request/pages/sign-transaction/signature-party';
 import { SignatureRequestArgs } from '@signature-request/pages/sign-transaction/signature-request-args';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
@@ -40,7 +43,7 @@ import {
   LeftAlignedFlexColumn,
   SpacingSize
 } from '@libs/layout';
-import { Tile } from '@libs/ui/components';
+import { Hash, HashVariant, Tile, Typography } from '@libs/ui/components';
 
 const RowContainer = styled(AlignedSpaceBetweenFlexRow)`
   padding: 16px;
@@ -55,6 +58,42 @@ const Container: React.FC<PropsWithChildren> = ({ children }) => {
     <Tile style={{ marginTop: '16px' }}>
       <RowContainer>{children}</RowContainer>
     </Tile>
+  );
+};
+
+const ReservationRows = ({
+  reservation
+}: {
+  reservation: IAuctionReservation;
+}) => {
+  const { delegator, validator, validatorAccountInfo, rate } =
+    getReservationRow(reservation);
+
+  return (
+    <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+      <Caption text="Delegator" />
+      {delegator.isPurse ? (
+        <>
+          <Caption text="Purse" />
+          <Hash value={delegator.key} variant={HashVariant.CaptionHash} />
+        </>
+      ) : (
+        <KeyIdentity
+          accountKey={delegator.key}
+          accountInfo={delegator.accountInfo}
+        />
+      )}
+      <Caption text="Validator" />
+      <KeyIdentity accountKey={validator} accountInfo={validatorAccountInfo} />
+      {rate && (
+        <>
+          <Caption text="Delegation rate" />
+          <Typography type="captionHash" color="contentPrimary">
+            {rate}
+          </Typography>
+        </>
+      )}
+    </LeftAlignedFlexColumn>
   );
 };
 
@@ -106,16 +145,34 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   if (isTxSignatureRequestAuctionAction(action)) {
     return (
       <Container>
-        <AuctionActionRows
-          title={title}
-          {...action}
-          contractPackageHash={
-            action.contractPackageHash ?? action.contractHash ?? ''
-          }
-          entryPoint={action.entryPoint.toLowerCase() as AuctionEntryPointType}
-          contractLink={action.contractLink}
-          isAmountUnknown={!shouldShowActionAmount(action)}
-        />
+        <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+          <AuctionActionRows
+            title={title}
+            {...action}
+            contractPackageHash={
+              action.contractPackageHash ?? action.contractHash ?? ''
+            }
+            entryPoint={
+              action.entryPoint.toLowerCase() as AuctionEntryPointType
+            }
+            contractLink={action.contractLink}
+            isAmountUnknown={!shouldShowActionAmount(action)}
+          />
+          {action.reservations && (
+            <>
+              <Caption text="Reservations" />
+              {action.reservations.map((reservation, index) => (
+                <ReservationRows key={index} reservation={reservation} />
+              ))}
+            </>
+          )}
+          {Object.keys(action.args).length > 0 && (
+            <>
+              <Caption text="Other arguments" />
+              <SignatureRequestArgs args={action.args} />
+            </>
+          )}
+        </LeftAlignedFlexColumn>
       </Container>
     );
   }
