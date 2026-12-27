@@ -114,10 +114,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   if (isTxSignatureRequestAssociatedKeysAction(action)) {
     return (
       <Container>
-        <AssociatedKeysActionRows
-          action={action}
-          accountAuthority={signatureRequest.accountAuthority}
-        />
+        <AssociatedKeysActionRows action={action} />
       </Container>
     );
   }

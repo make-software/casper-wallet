@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ThemeProvider } from 'styled-components';
+import { ServerStyleSheet, ThemeProvider } from 'styled-components';
 
 import { lightTheme } from '@libs/ui/theme-config';
 
@@ -20,6 +20,14 @@ const CUSTOM = 'Custom payment code';
 const CALLER = 'Contract acts as your account';
 const UNVERIFIED = 'Contract call not verified';
 const UPGRADABLE = 'Contract can be changed by its owner';
+const CUSTOM_BODY =
+  'This transaction pays its fee with its own code. That code runs with full control of your account, including its funds and keys. Sign only if you trust this site.';
+const CALLER_BODY =
+  'The contract entry point this transaction calls runs with full control of your account, including its funds and keys. Sign only if you trust this contract.';
+const UNVERIFIED_BODY =
+  'Casper Wallet couldn’t check whether this contract call runs with full control of your account. Sign only if you trust this contract.';
+const UPGRADABLE_BODY =
+  'The owner of this contract can change what this call does. Sign only if you trust this site.';
 
 describe('getAccountAuthorityNotices', () => {
   it('returns nothing for no reasons', () => {
@@ -27,30 +35,10 @@ describe('getAccountAuthorityNotices', () => {
   });
 
   it.each([
-    [
-      'customPayment',
-      'warning',
-      CUSTOM,
-      'This transaction pays its fee with its own code. That code runs with full control of your account, including its funds and keys. Sign only if you trust this site.'
-    ],
-    [
-      'callerEntryPoint',
-      'warning',
-      CALLER,
-      'The contract entry point this transaction calls runs with full control of your account, including its funds and keys. Sign only if you trust this contract.'
-    ],
-    [
-      'unverifiedEntryPoint',
-      'warning',
-      UNVERIFIED,
-      'Casper Wallet couldn’t check whether this contract call runs with full control of your account. Sign only if you trust this contract.'
-    ],
-    [
-      'upgradableTarget',
-      'info',
-      UPGRADABLE,
-      'The owner of this contract can change what this call does. Sign only if you trust this site.'
-    ]
+    ['customPayment', 'warning', CUSTOM, CUSTOM_BODY],
+    ['callerEntryPoint', 'warning', CALLER, CALLER_BODY],
+    ['unverifiedEntryPoint', 'warning', UNVERIFIED, UNVERIFIED_BODY],
+    ['upgradableTarget', 'info', UPGRADABLE, UPGRADABLE_BODY]
   ] as const)('words %s', (reason, variant, title, body) => {
     expect(getAccountAuthorityNotices([reason])).toEqual([
       { reason, variant, title, body }
@@ -78,17 +66,59 @@ describe('AccountAuthorityNotices', () => {
     expect(render([])).toBe('');
   });
 
-  it('renders one notice per reason', () => {
+  it('renders each title with its body, in the given order', () => {
     const html = render([
-      'customPayment',
-      'callerEntryPoint',
+      'upgradableTarget',
       'unverifiedEntryPoint',
-      'upgradableTarget'
+      'callerEntryPoint',
+      'customPayment'
     ]);
 
-    expect(html).toContain(CUSTOM);
-    expect(html).toContain(CALLER);
-    expect(html).toContain(UNVERIFIED);
-    expect(html).toContain(UPGRADABLE);
+    const positions = [
+      UPGRADABLE,
+      UPGRADABLE_BODY,
+      UNVERIFIED,
+      UNVERIFIED_BODY,
+      CALLER,
+      CALLER_BODY,
+      CUSTOM,
+      CUSTOM_BODY
+    ].map(text => html.indexOf(text));
+
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  const renderCss = (
+    reasons: Parameters<typeof getAccountAuthorityNotices>[0]
+  ) => {
+    const sheet = new ServerStyleSheet();
+
+    renderToStaticMarkup(
+      sheet.collectStyles(
+        <ThemeProvider theme={lightTheme}>
+          <AccountAuthorityNotices reasons={reasons} />
+        </ThemeProvider>
+      )
+    );
+
+    const css = sheet.getStyleTags();
+    sheet.seal();
+
+    return css;
+  };
+
+  it.each([
+    ['customPayment', 'backgroundWarning', 'backgroundSecondary'],
+    ['callerEntryPoint', 'backgroundWarning', 'backgroundSecondary'],
+    ['unverifiedEntryPoint', 'backgroundWarning', 'backgroundSecondary'],
+    ['upgradableTarget', 'backgroundSecondary', 'backgroundWarning']
+  ] as const)('tints %s with %s', (reason, tint, otherTint) => {
+    const css = renderCss([reason]);
+
+    expect(css).toContain(`background-color:${lightTheme.color[tint]}`);
+    expect(css).not.toContain(
+      `background-color:${lightTheme.color[otherTint]}`
+    );
   });
 });

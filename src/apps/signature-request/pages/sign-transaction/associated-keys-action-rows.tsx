@@ -1,5 +1,5 @@
 import type {
-  ITxSignatureRequestAccountAuthority,
+  IAssociatedKeyChange,
   ITxSignatureRequestAssociatedKeysAction
 } from 'casper-wallet-core';
 import React from 'react';
@@ -7,7 +7,11 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import styled from 'styled-components';
 
-import { DeployIcon, getBlockExplorerContractPackageUrl } from '@src/constants';
+import {
+  DeployIcon,
+  getBlockExplorerAccountUrl,
+  getBlockExplorerContractPackageUrl
+} from '@src/constants';
 
 import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
 
@@ -17,23 +21,30 @@ import {
   ASSOCIATED_KEY_CHANGE_LABEL,
   formatAssociatedKeyWeight,
   formatAssociatedKeysThreshold,
-  getAssociatedKeyOwnerLabel,
   getAssociatedKeysTitle,
-  shouldShowAssociatedKeysWarning,
+  isSavedKeyOfAccount,
   toGenericContractAction
 } from '@signature-request/pages/sign-transaction/associated-keys-view';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 
+import { selectAllContacts } from '@background/redux/contacts/selectors';
 import { selectApiConfigBasedOnActiveNetwork } from '@background/redux/settings/selectors';
+import { selectVaultAccounts } from '@background/redux/vault/selectors';
 
 import {
   AlignedFlexRow,
   LeftAlignedFlexColumn,
   SpacingSize
 } from '@libs/layout';
-import { Link, Typography } from '@libs/ui/components';
+import {
+  Avatar,
+  Hash,
+  HashVariant,
+  Link,
+  RemoteIcon,
+  Typography
+} from '@libs/ui/components';
 import { AccountInfoIcon } from '@libs/ui/components/account-info-icon/account-info-icon';
-import { AccountInfoRow } from '@libs/ui/components/account-info-row/account-info-row';
 
 const WarningBlock = styled.div`
   width: 100%;
@@ -54,6 +65,95 @@ const WeightPill = styled(Typography)`
   padding: 0 6px;
   border-radius: ${({ theme }) => theme.borderRadius.base}px;
 `;
+
+const HashCell = styled.div`
+  flex: 1;
+  min-width: 0;
+`;
+
+const ChangeBadge = styled(Typography)`
+  border: 1px solid ${({ theme }) => theme.color.borderPrimary};
+  padding: 0 6px;
+  border-radius: ${({ theme }) => theme.borderRadius.base}px;
+`;
+
+const NameRow = ({ caption, name }: { caption: string; name: string }) => (
+  <KeyRow>
+    <Typography type="captionRegular" color="contentSecondary">
+      {caption}
+    </Typography>
+    <Typography type="captionRegular" color="contentPrimary" overflowWrap>
+      {name}
+    </Typography>
+  </KeyRow>
+);
+
+/**
+ * Draws the hash itself rather than through `AccountInfoRow`: a requester picks these
+ * bytes, so they are never truncated or replaced by a known contract's name or icon.
+ */
+const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
+  const { t } = useTranslation();
+  const accounts = useSelector(selectVaultAccounts);
+  const contacts = useSelector(selectAllContacts);
+  const { casperLiveUrl } = useSelector(selectApiConfigBasedOnActiveNetwork);
+
+  const { accountHash, accountInfo, kind } = change;
+  const isThisKey = ({ publicKey }: { publicKey: string }) =>
+    isSavedKeyOfAccount(publicKey, accountHash);
+  const accountName = accounts.find(isThisKey)?.name;
+  const contactName = contacts.find(isThisKey)?.name;
+  const changeLabel = ASSOCIATED_KEY_CHANGE_LABEL[kind];
+
+  return (
+    <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+      <AlignedFlexRow gap={SpacingSize.Small}>
+        {accountInfo?.brandingLogo ? (
+          <RemoteIcon src={accountInfo.brandingLogo} size={20} />
+        ) : (
+          <Avatar publicKey={accountHash} size={20} borderRadius={2} />
+        )}
+        <HashCell>
+          <Link
+            color="inherit"
+            href={
+              accountInfo?.explorerLink ??
+              getBlockExplorerAccountUrl(casperLiveUrl, accountHash)
+            }
+            target="_blank"
+          >
+            <Hash
+              value={accountHash}
+              variant={HashVariant.CaptionHash}
+              color="contentAction"
+              withCopyOnSelfClick={false}
+            />
+          </Link>
+        </HashCell>
+      </AlignedFlexRow>
+      {accountName && (
+        <NameRow caption={t('Your account')} name={accountName} />
+      )}
+      {contactName && <NameRow caption={t('Contact')} name={contactName} />}
+      {accountInfo?.name && (
+        <NameRow caption={t('Owner name')} name={accountInfo.name} />
+      )}
+      {accountInfo?.csprName && (
+        <NameRow caption={t('CSPR.name')} name={accountInfo.csprName} />
+      )}
+      <KeyRow>
+        <WeightPill type="captionHash" color="contentPrimary">
+          {formatAssociatedKeyWeight(change)}
+        </WeightPill>
+        {Boolean(changeLabel) && (
+          <ChangeBadge type="captionMedium" color="contentPrimary">
+            {t(changeLabel)}
+          </ChangeBadge>
+        )}
+      </KeyRow>
+    </LeftAlignedFlexColumn>
+  );
+};
 
 const ThresholdRow = ({ label, value }: { label: string; value: string }) => (
   <KeyRow>
@@ -108,12 +208,10 @@ const ContractRow = ({
 
 interface AssociatedKeysActionRowsProps {
   action: ITxSignatureRequestAssociatedKeysAction;
-  accountAuthority: readonly ITxSignatureRequestAccountAuthority[];
 }
 
 export const AssociatedKeysActionRows = ({
-  action,
-  accountAuthority
+  action
 }: AssociatedKeysActionRowsProps) => {
   const { t } = useTranslation();
   const title = getAssociatedKeysTitle(action);
@@ -121,26 +219,26 @@ export const AssociatedKeysActionRows = ({
 
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Medium}>
-      {shouldShowAssociatedKeysWarning(accountAuthority) && (
-        <WarningBlock>
-          <Typography type="captionRegular" color="contentPrimary" overflowWrap>
-            {t(ASSOCIATED_KEYS_WARNING)}
-          </Typography>
-        </WarningBlock>
-      )}
+      <WarningBlock>
+        <Typography type="captionRegular" color="contentPrimary" overflowWrap>
+          {t(ASSOCIATED_KEYS_WARNING)}
+        </Typography>
+      </WarningBlock>
 
       {keysUpdate ? (
         <SimpleContainer title={t(title)}>
           <ContractRow action={action} />
 
           {!keysUpdate.isCurrentStateKnown && (
-            <Typography
-              type="captionRegular"
-              color="contentSecondary"
-              overflowWrap
-            >
-              {t(ASSOCIATED_KEYS_STATE_UNKNOWN_NOTE)}
-            </Typography>
+            <WarningBlock>
+              <Typography
+                type="captionRegular"
+                color="contentPrimary"
+                overflowWrap
+              >
+                {t(ASSOCIATED_KEYS_STATE_UNKNOWN_NOTE)}
+              </Typography>
+            </WarningBlock>
           )}
 
           {keysUpdate.keys.length === 0 && (
@@ -149,37 +247,12 @@ export const AssociatedKeysActionRows = ({
             </Typography>
           )}
 
-          {keysUpdate.keys.map((key, index) => {
-            const ownerLabel = getAssociatedKeyOwnerLabel(key.accountInfo);
-            const changeLabel = ASSOCIATED_KEY_CHANGE_LABEL[key.kind];
-
-            return (
-              <KeyRow key={`${index}-${key.accountHash}`}>
-                <AccountInfoRow
-                  publicKey={key.accountHash}
-                  isAccountHash
-                  isAction
-                  iconSize={20}
-                  csprName={null}
-                  imgLogo={key.accountInfo?.brandingLogo}
-                  accountLink={key.accountInfo?.explorerLink}
-                />
-                {ownerLabel && (
-                  <Typography type="captionRegular" color="contentSecondary">
-                    {ownerLabel}
-                  </Typography>
-                )}
-                <WeightPill type="captionHash" color="contentPrimary">
-                  {formatAssociatedKeyWeight(key)}
-                </WeightPill>
-                {Boolean(changeLabel) && (
-                  <Typography type="captionRegular" color="contentSecondary">
-                    {t(changeLabel)}
-                  </Typography>
-                )}
-              </KeyRow>
-            );
-          })}
+          {keysUpdate.keys.map((key, index) => (
+            <AssociatedKeyItem
+              key={`${index}-${key.accountHash}`}
+              change={key}
+            />
+          ))}
 
           <ThresholdRow
             label={t('Deployment threshold')}

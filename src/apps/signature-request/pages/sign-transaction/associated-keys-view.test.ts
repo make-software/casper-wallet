@@ -1,5 +1,4 @@
 import type {
-  IAccountInfo,
   IAssociatedKeyChange,
   ITxSignatureRequestAssociatedKeysAction
 } from 'casper-wallet-core';
@@ -8,9 +7,8 @@ import {
   ASSOCIATED_KEY_CHANGE_LABEL,
   formatAssociatedKeyWeight,
   formatAssociatedKeysThreshold,
-  getAssociatedKeyOwnerLabel,
   getAssociatedKeysTitle,
-  shouldShowAssociatedKeysWarning,
+  isSavedKeyOfAccount,
   toGenericContractAction
 } from './associated-keys-view';
 
@@ -34,9 +32,6 @@ const action = (
   keysUpdate: null,
   ...overrides
 });
-
-const info = (name: string | null, csprName: string | null) =>
-  ({ name, csprName }) as IAccountInfo;
 
 describe('formatAssociatedKeyWeight', () => {
   it('shows the old and the new weight of an updated key', () => {
@@ -139,31 +134,13 @@ describe('getAssociatedKeysTitle', () => {
   });
 });
 
-describe('shouldShowAssociatedKeysWarning', () => {
-  it('shows the static warning when no authority notice will', () => {
-    expect(shouldShowAssociatedKeysWarning([])).toBe(true);
+describe('isSavedKeyOfAccount', () => {
+  it('matches a bare account hash in any case', () => {
+    expect(isSavedKeyOfAccount(HASH.toUpperCase(), HASH)).toBe(true);
   });
 
-  it('leaves the warning to the authority notices when there are any', () => {
-    expect(shouldShowAssociatedKeysWarning(['callerEntryPoint'])).toBe(false);
-  });
-});
-
-describe('getAssociatedKeyOwnerLabel', () => {
-  it('joins the name and the CSPR.name', () => {
-    expect(getAssociatedKeyOwnerLabel(info('Alice', 'alice.cspr'))).toBe(
-      'Alice · alice.cspr'
-    );
-  });
-
-  it('uses the CSPR.name alone', () => {
-    expect(getAssociatedKeyOwnerLabel(info(null, 'alice.cspr'))).toBe(
-      'alice.cspr'
-    );
-  });
-
-  it('has nothing to show without account info', () => {
-    expect(getAssociatedKeyOwnerLabel(null)).toBeNull();
+  it('does not match or throw on a value that is not a public key', () => {
+    expect(isSavedKeyOfAccount('01abc', HASH)).toBe(false);
   });
 });
 

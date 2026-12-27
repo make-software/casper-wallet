@@ -1,18 +1,19 @@
 import type {
   AssociatedKeyChangeKind,
-  IAccountInfo,
   IAssociatedKeyChange,
   IAssociatedKeysThresholdChange,
-  ITxSignatureRequestAccountAuthority,
   ITxSignatureRequestAssociatedKeysAction,
   ITxSignatureRequestUnknownContractAction
 } from 'casper-wallet-core';
+import { getAccountHashFromPublicKey } from 'casper-wallet-core/src/utils/casperSdk/accountHash';
+
+import { isEqualCaseInsensitive } from '@src/utils';
 
 export const ASSOCIATED_KEYS_WARNING =
   'This request changes which keys control your account. Sign it only if you started it yourself.';
 
 export const ASSOCIATED_KEYS_STATE_UNKNOWN_NOTE =
-  'The current keys of this account could not be loaded, so changes are not marked.';
+  'The current keys of this account could not be loaded. Keys the account has now may be missing from this list and may be removed, and listed keys may be new.';
 
 export const ASSOCIATED_KEY_CHANGE_LABEL: Record<
   AssociatedKeyChangeKind,
@@ -53,15 +54,20 @@ export function getAssociatedKeysTitle(
   return action.entryPoint || 'Update account';
 }
 
-export const shouldShowAssociatedKeysWarning = (
-  accountAuthority: readonly ITxSignatureRequestAccountAuthority[]
-) => accountAuthority.length === 0;
+/** Whether a saved public key or account hash belongs to the account `accountHash`. */
+export function isSavedKeyOfAccount(savedKey: string, accountHash: string) {
+  if (isEqualCaseInsensitive(savedKey, accountHash)) {
+    return true;
+  }
 
-/** Owner-chosen names for display beside the hash; null when there are none. */
-export function getAssociatedKeyOwnerLabel(accountInfo: IAccountInfo | null) {
-  const parts = [accountInfo?.name, accountInfo?.csprName].filter(Boolean);
-
-  return parts.length ? parts.join(' · ') : null;
+  try {
+    return isEqualCaseInsensitive(
+      getAccountHashFromPublicKey(savedKey),
+      accountHash
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function toGenericContractAction(
