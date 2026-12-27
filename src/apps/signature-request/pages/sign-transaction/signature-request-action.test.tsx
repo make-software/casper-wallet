@@ -40,7 +40,12 @@ jest.mock('./associated-keys-action-rows', () => ({
   AssociatedKeysActionRows: () => null
 }));
 jest.mock('./cep18-signature-action-rows', () => ({
-  Cep18SignatureActionRows: () => null
+  Caption: () => null,
+  Cep18SignatureActionRows: () => null,
+  PartyRow: () => null
+}));
+jest.mock('./signature-request-args', () => ({
+  SignatureRequestArgs: () => null
 }));
 jest.mock('./unknown-contract-action-rows', () => ({
   UnknownContractActionRows: () => null

@@ -18,7 +18,7 @@ import { SignatureRequestArgs } from '@signature-request/pages/sign-transaction/
 import { LeftAlignedFlexColumn, SpacingSize } from '@libs/layout';
 import { Typography } from '@libs/ui/components';
 
-const Caption = ({ text }: { text: string }) => {
+export const Caption = ({ text }: { text: string }) => {
   const { t } = useTranslation();
 
   return (
@@ -28,7 +28,7 @@ const Caption = ({ text }: { text: string }) => {
   );
 };
 
-const PartyRow = ({ party }: { party: ISignatureParty }) => (
+export const PartyRow = ({ party }: { party: ISignatureParty }) => (
   <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
     <Caption text={party.label} />
     <KeyIdentity accountKey={party.key} accountInfo={party.accountInfo} />

@@ -26,10 +26,20 @@ import { NftActionsRows } from '@popup/pages/deploy-details/components/action-ro
 import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
 import { AssociatedKeysActionRows } from '@signature-request/pages/sign-transaction/associated-keys-action-rows';
 import { getAssociatedKeysTitle } from '@signature-request/pages/sign-transaction/associated-keys-view';
-import { Cep18SignatureActionRows } from '@signature-request/pages/sign-transaction/cep18-signature-action-rows';
+import {
+  Caption,
+  Cep18SignatureActionRows,
+  PartyRow
+} from '@signature-request/pages/sign-transaction/cep18-signature-action-rows';
+import { getNftOwnerParty } from '@signature-request/pages/sign-transaction/signature-party';
+import { SignatureRequestArgs } from '@signature-request/pages/sign-transaction/signature-request-args';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 
-import { AlignedSpaceBetweenFlexRow } from '@libs/layout';
+import {
+  AlignedSpaceBetweenFlexRow,
+  LeftAlignedFlexColumn,
+  SpacingSize
+} from '@libs/layout';
 import { Tile } from '@libs/ui/components';
 
 const RowContainer = styled(AlignedSpaceBetweenFlexRow)`
@@ -145,19 +155,30 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   }
 
   if (isTxSignatureRequestNftAction(action)) {
+    const owner = getNftOwnerParty(action);
+
     return (
       <Container>
-        <NftActionsRows
-          callerPublicKey={signatureRequest.signingKey}
-          callerAccountInfo={signatureRequest.signingAccountInfo}
-          title={title}
-          {...action}
-          entryPoint={action.entryPoint as NFTEntryPointType}
-          contractPackageHash={action.contractPackageHash ?? ''}
-          contractHash={action.contractHash ?? ''}
-          contractLink={action.contractLink}
-          collectionName={action.collectionName}
-        />
+        <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+          <NftActionsRows
+            callerPublicKey={signatureRequest.signingKey}
+            callerAccountInfo={signatureRequest.signingAccountInfo}
+            title={title}
+            {...action}
+            entryPoint={action.entryPoint as NFTEntryPointType}
+            contractPackageHash={action.contractPackageHash ?? ''}
+            contractHash={action.contractHash ?? ''}
+            contractLink={action.contractLink}
+            collectionName={action.collectionName}
+          />
+          {owner && <PartyRow party={owner} />}
+          {Object.keys(action.args).length > 0 && (
+            <>
+              <Caption text="Other arguments" />
+              <SignatureRequestArgs args={action.args} />
+            </>
+          )}
+        </LeftAlignedFlexColumn>
       </Container>
     );
   }
