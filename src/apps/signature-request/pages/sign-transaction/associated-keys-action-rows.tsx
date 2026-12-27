@@ -179,7 +179,7 @@ const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
   );
 };
 
-/** Shows key arguments in full; a 32-byte value may be an account hash too. */
+/** Shows keys, hashes and urefs in full: any of them may carry the key being added. */
 const renderKeyArg = ({
   type,
   value,
@@ -198,7 +198,7 @@ const renderKeyArg = ({
     );
   }
 
-  if (type === 'hash' && value.length === 64) {
+  if (type === 'hash' || type === 'uref') {
     return (
       <MaybeLink link={link}>
         <Hash
@@ -331,6 +331,7 @@ export const AssociatedKeysActionRows = ({
           title={title}
           action={toGenericContractAction(action)}
           renderCustomValue={renderKeyArg}
+          showInFull
         />
       )}
     </LeftAlignedFlexColumn>

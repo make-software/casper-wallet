@@ -46,6 +46,8 @@ interface UnknownContractActionRowsProps {
     | ITxSignatureRequestWasmAction;
   /** Replaces the default drawing of an argument value; null keeps the default. */
   renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
+  /** Never collapses the card, and shows the contract's hash and name in full. */
+  showInFull?: boolean;
 }
 
 const collapsedHeight = 116;
@@ -53,7 +55,8 @@ const collapsedHeight = 116;
 export const UnknownContractActionRows = ({
   title,
   action,
-  renderCustomValue
+  renderCustomValue,
+  showInFull = false
 }: UnknownContractActionRowsProps) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -324,7 +327,8 @@ export const UnknownContractActionRows = ({
       <div
         ref={contentRef}
         style={{
-          maxHeight: expanded ? undefined : `${collapsedHeight}px`,
+          maxHeight:
+            showInFull || expanded ? undefined : `${collapsedHeight}px`,
           overflow: 'hidden',
           transition: 'max-height 0.3s ease'
         }}
@@ -360,7 +364,10 @@ export const UnknownContractActionRows = ({
         <SimpleContainer title={title}>
           {(isTxSignatureRequestUnknownContractAction(action) ||
             isTxSignatureRequestWasmProxyAction(action)) && (
-            <AlignedFlexRowContainer gap={SpacingSize.Small}>
+            <AlignedFlexRowContainer
+              gap={SpacingSize.Small}
+              style={showInFull ? { flexWrap: 'wrap' } : undefined}
+            >
               <Typography type="captionRegular" color="contentSecondary">
                 <Trans t={t}>with</Trans>
               </Typography>
@@ -387,7 +394,7 @@ export const UnknownContractActionRows = ({
                   }
                   contractName={action.contractName}
                   variant={HashVariant.CaptionHash}
-                  truncated
+                  truncated={!showInFull}
                   truncatedSize="base"
                   withCopyOnSelfClick={!action.contractLink}
                   color="contentAction"
@@ -397,8 +404,8 @@ export const UnknownContractActionRows = ({
                 <Typography
                   type="captionRegular"
                   color={'contentSecondary'}
-                  ellipsis
-                  style={{ maxWidth: 123 }}
+                  ellipsis={!showInFull}
+                  style={showInFull ? undefined : { maxWidth: 123 }}
                 >
                   {action.contractName ?? ''}
                 </Typography>
@@ -413,7 +420,7 @@ export const UnknownContractActionRows = ({
         </SimpleContainer>
       </div>
 
-      {overflowing && (
+      {!showInFull && overflowing && (
         <AlignedFlexRowContainer
           gap={SpacingSize.Small}
           onClick={() => setExpanded(prev => !prev)}

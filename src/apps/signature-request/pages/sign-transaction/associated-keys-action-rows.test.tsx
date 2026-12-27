@@ -325,6 +325,9 @@ describe('AssociatedKeysActionRows', () => {
 });
 
 describe('AssociatedKeysActionRows for an undecoded request', () => {
+  const UREF = `uref-${HASHES[2]}-007`;
+  const COLLAPSED = 'max-height:116px';
+
   const accountArg = (value: string): ITxSignatureRequestArg => ({
     type: 'accountLink',
     value,
@@ -339,7 +342,23 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
       { keys: { type: 'list', value: [accountArg(mockAuctionHash)] } },
       mockAuctionHash
     ],
-    ['a byte array', { key: { type: 'hash', value: HASHES[1] } }, HASHES[1]]
+    ['a 32-byte value', { key: { type: 'hash', value: HASHES[1] } }, HASHES[1]],
+    [
+      'a 33-byte value',
+      { key: { type: 'hash', value: `00${HASHES[1]}` } },
+      `00${HASHES[1]}`
+    ],
+    [
+      'a 37-byte value',
+      { key: { type: 'hash', value: `01000000${HASHES[1]}ff` } },
+      `01000000${HASHES[1]}ff`
+    ],
+    ['a uref', { key: { type: 'uref', value: UREF } }, UREF],
+    [
+      'a byte-list of weights',
+      { weights: { type: 'hash', value: '0103' } },
+      '0103'
+    ]
   ] as [string, Record<string, ITxSignatureRequestArg>, string][])(
     'shows %s in full',
     (_, args, hash) => {
@@ -356,17 +375,50 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
     ).toMatch(/>new_key<.*>Owner name<.*>Mallory<.*>CSPR.name<.*>alice.cspr</);
   });
 
-  it('leaves the arguments of other contract calls as they were', () => {
+  it('shows the title, the contract and every argument in order', () => {
+    const html = render({
+      isDecoded: false,
+      args: {
+        weight: { type: 'number', value: '255' },
+        note: { type: 'string', value: 'plain text' },
+        new_key: accountArg(HASHES[0])
+      }
+    });
+    const positions = [
+      '<h2>set_associated_keys</h2>',
+      `>${'ff'.repeat(32)}<`,
+      '>Associated Key Manager<',
+      '>weight<',
+      '>255<',
+      '>note<',
+      '>plain text<',
+      '>new_key<',
+      `>${HASHES[0]}<`
+    ].map(text => html.indexOf(text));
+
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it('is never collapsed', () => {
+    expect(render({ isDecoded: false })).not.toContain(COLLAPSED);
+  });
+
+  it('leaves other contract calls as they were', () => {
     const html = render({
       type: 'UNKNOWN',
       args: {
         pool: accountArg(mockAuctionHash),
         key: { type: 'accountLink', value: HASHES[0] },
-        bytes: { type: 'hash', value: HASHES[1] }
+        bytes: { type: 'hash', value: HASHES[1] },
+        purse: { type: 'uref', value: UREF }
       }
     });
 
-    expect(html).toContain('>Auction Pool<');
+    expect(html).toMatch(
+      />fffff\.\.\.fffff<.*>pool<.*>Auction Pool<.*>key<.*>aaaaa\.\.\.aaaaa<.*>bytes<.*>bbbbb\.\.\.bbbbb<.*>purse<.*>uref-ccccc\.\.\.cccccc-007</
+    );
+    expect(html).toContain(COLLAPSED);
     expect(html).not.toContain(`>${HASHES[0]}<`);
     expect(html).not.toContain(`>${HASHES[1]}<`);
   });
