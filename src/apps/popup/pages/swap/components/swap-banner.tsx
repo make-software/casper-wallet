@@ -11,15 +11,17 @@ import { SvgIcon } from '@libs/ui/components/svg-icon/svg-icon';
 import { Typography } from '@libs/ui/components/typography/typography';
 import { Color, getColorFromTheme } from '@libs/ui/utils/get-color-from-theme';
 
-type SwapBannerVariant = 'warning' | 'error';
+type SwapBannerVariant = 'warning' | 'error' | 'info';
 
 const ICON_COLOR: Record<SwapBannerVariant, Color> = {
   warning: 'contentWarning',
+  info: 'contentAction',
   error: 'contentActionCritical'
 };
 
 const TINT: Record<SwapBannerVariant, Color> = {
   warning: 'backgroundWarning',
+  info: 'backgroundSecondary',
   error: 'backgroundCritical'
 };
 

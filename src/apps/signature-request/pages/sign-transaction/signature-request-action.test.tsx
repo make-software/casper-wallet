@@ -29,10 +29,6 @@ jest.mock(
   () => ({ DefaultActionRows: () => null })
 );
 jest.mock(
-  '@popup/pages/deploy-details/components/action-rows/associated-action-rows',
-  () => ({ AssociatedActionRows: () => null })
-);
-jest.mock(
   '@popup/pages/deploy-details/components/action-rows/native-transfer-action-rows',
   () => ({ NativeTransferActionRows: () => null })
 );
@@ -40,6 +36,9 @@ jest.mock(
   '@popup/pages/deploy-details/components/action-rows/nft-actions-rows',
   () => ({ NftActionsRows: () => null })
 );
+jest.mock('./associated-keys-action-rows', () => ({
+  AssociatedKeysActionRows: () => null
+}));
 jest.mock('./unknown-contract-action-rows', () => ({
   UnknownContractActionRows: () => null
 }));

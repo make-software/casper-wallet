@@ -44,23 +44,47 @@ interface UnknownContractActionRowsProps {
     | ITxSignatureRequestUnknownContractAction
     | ITxSignatureRequestWasmProxyAction
     | ITxSignatureRequestWasmAction;
+  /** Replaces the default drawing of an argument value; null keeps the default. */
+  renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
+  /** Never collapses the card, shows the contract in full and wraps long text. */
+  showInFull?: boolean;
+  /** Changes the order of the arguments; the transaction's order is the default. */
+  orderArgs?: (args: ArgEntry[]) => ArgEntry[];
 }
 
+type ArgEntry = [string, ITxSignatureRequestArg];
+
 const collapsedHeight = 116;
+const maxIndentedLevel = 6;
 
 export const UnknownContractActionRows = ({
   title,
-  action
+  action,
+  renderCustomValue,
+  showInFull = false,
+  orderArgs
 }: UnknownContractActionRowsProps) => {
   const { t } = useTranslation();
   const theme = useTheme();
 
   const renderArg = useCallback(
-    (
-      [key, value]: [string, ITxSignatureRequestArg],
-      level: number
-    ): JSX.Element | null => {
+    ([key, value]: ArgEntry, level: number): JSX.Element | null => {
       const renderValue = () => {
+        const customValue = renderCustomValue?.(value);
+
+        if (customValue) {
+          return (
+            <>
+              {Boolean(key) && key !== '-' && (
+                <Typography type="captionRegular" color="contentPrimary">
+                  <Trans t={t}>{key.toString()}</Trans>
+                </Typography>
+              )}
+              {customValue}
+            </>
+          );
+        }
+
         switch (value.type) {
           case 'accountLink':
           case 'uref':
@@ -69,7 +93,10 @@ export const UnknownContractActionRows = ({
           case 'timestamp':
           case 'string':
             return (
-              <AlignedFlexRowContainer gap={SpacingSize.Small}>
+              <AlignedFlexRowContainer
+                gap={SpacingSize.Small}
+                style={showInFull ? { flexWrap: 'wrap' } : undefined}
+              >
                 {value.type === 'number' && (
                   <>
                     {Boolean(key) && (
@@ -274,18 +301,28 @@ export const UnknownContractActionRows = ({
         }
       };
 
+      const isIndented =
+        level > 0 && (!showInFull || level <= maxIndentedLevel);
+
       return (
         <LeftAlignedFlexColumn
           gap={SpacingSize.Small}
-          style={{ marginLeft: level === 0 ? 0 : 16, minHeight: 24 }}
+          style={{ marginLeft: isIndented ? 16 : 0, minHeight: 24 }}
         >
           {renderValue()}
         </LeftAlignedFlexColumn>
       );
     },
-    [t, theme.borderRadius.base, theme.color.backgroundSecondary]
+    [
+      renderCustomValue,
+      showInFull,
+      t,
+      theme.borderRadius.base,
+      theme.color.backgroundSecondary
+    ]
   );
 
+  const args = Object.entries(action.args);
   const contentRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -301,9 +338,11 @@ export const UnknownContractActionRows = ({
       <div
         ref={contentRef}
         style={{
-          maxHeight: expanded ? undefined : `${collapsedHeight}px`,
+          maxHeight:
+            showInFull || expanded ? undefined : `${collapsedHeight}px`,
           overflow: 'hidden',
-          transition: 'max-height 0.3s ease'
+          transition: 'max-height 0.3s ease',
+          wordBreak: showInFull ? 'break-word' : undefined
         }}
       >
         {action.type === 'WASM_PROXY' && (
@@ -337,7 +376,10 @@ export const UnknownContractActionRows = ({
         <SimpleContainer title={title}>
           {(isTxSignatureRequestUnknownContractAction(action) ||
             isTxSignatureRequestWasmProxyAction(action)) && (
-            <AlignedFlexRowContainer gap={SpacingSize.Small}>
+            <AlignedFlexRowContainer
+              gap={SpacingSize.Small}
+              style={showInFull ? { flexWrap: 'wrap' } : undefined}
+            >
               <Typography type="captionRegular" color="contentSecondary">
                 <Trans t={t}>with</Trans>
               </Typography>
@@ -364,7 +406,7 @@ export const UnknownContractActionRows = ({
                   }
                   contractName={action.contractName}
                   variant={HashVariant.CaptionHash}
-                  truncated
+                  truncated={!showInFull}
                   truncatedSize="base"
                   withCopyOnSelfClick={!action.contractLink}
                   color="contentAction"
@@ -374,23 +416,23 @@ export const UnknownContractActionRows = ({
                 <Typography
                   type="captionRegular"
                   color={'contentSecondary'}
-                  ellipsis
-                  style={{ maxWidth: 123 }}
+                  ellipsis={!showInFull}
+                  style={showInFull ? undefined : { maxWidth: 123 }}
                 >
                   {action.contractName ?? ''}
                 </Typography>
               )}
             </AlignedFlexRowContainer>
           )}
-          {Boolean(Object.entries(action.args).length) && (
+          {Boolean(args.length) && (
             <LeftAlignedFlexColumn gap={SpacingSize.Small}>
-              {...Object.entries(action.args).map(entry => renderArg(entry, 0))}
+              {...(orderArgs?.(args) ?? args).map(entry => renderArg(entry, 0))}
             </LeftAlignedFlexColumn>
           )}
         </SimpleContainer>
       </div>
 
-      {overflowing && (
+      {!showInFull && overflowing && (
         <AlignedFlexRowContainer
           gap={SpacingSize.Small}
           onClick={() => setExpanded(prev => !prev)}

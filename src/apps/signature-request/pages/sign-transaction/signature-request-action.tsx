@@ -19,7 +19,6 @@ import styled from 'styled-components';
 
 import { DeployActionEntryPointNameMap } from '@src/constants';
 
-import { AssociatedActionRows } from '@popup/pages/deploy-details/components/action-rows/associated-action-rows';
 import { AuctionActionRows } from '@popup/pages/deploy-details/components/action-rows/auction-action-rows';
 import { Cep18ActionRows } from '@popup/pages/deploy-details/components/action-rows/cep18-action-rows';
 import { CsprMarketActionRows } from '@popup/pages/deploy-details/components/action-rows/cspr-market-action-rows';
@@ -27,6 +26,8 @@ import { NativeTransferActionRows } from '@popup/pages/deploy-details/components
 import { NftActionsRows } from '@popup/pages/deploy-details/components/action-rows/nft-actions-rows';
 
 import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
+import { AssociatedKeysActionRows } from '@signature-request/pages/sign-transaction/associated-keys-action-rows';
+import { getAssociatedKeysTitle } from '@signature-request/pages/sign-transaction/associated-keys-view';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 
 import { AlignedSpaceBetweenFlexRow } from '@libs/layout';
@@ -54,7 +55,7 @@ const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
   if (isTxSignatureRequestNativeCsprAction(action)) {
     return 'Transfer';
   } else if (isTxSignatureRequestAssociatedKeysAction(action)) {
-    return 'Update account';
+    return getAssociatedKeysTitle(action);
   } else if (
     isTxSignatureRequestCep18Action(action) ||
     isTxSignatureRequestNftAction(action) ||
@@ -113,15 +114,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   if (isTxSignatureRequestAssociatedKeysAction(action)) {
     return (
       <Container>
-        <AssociatedActionRows
-          contractPackageHash={
-            action.contractPackageHash ?? action.contractHash ?? ''
-          }
-          contractName={action.contractName}
-          publicKey={signatureRequest.signingKey}
-          callerAccountInfo={signatureRequest.signingAccountInfo}
-          contractLink={action.contractLink}
-        />
+        <AssociatedKeysActionRows action={action} />
       </Container>
     );
   }
