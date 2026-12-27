@@ -425,6 +425,11 @@ export const ErrorMessages = {
       description:
         'The transaction data provided is invalid and cannot be processed. Please check the input and try again.'
     },
+    PREPARE_FAILED: {
+      message: 'Couldn’t Load Request',
+      description:
+        'Casper Wallet couldn’t load the details of this transaction. Please try again.'
+    },
     SIGNING_ACCOUNT_MISSING: {
       message: 'Signing Account Not Found',
       description:
