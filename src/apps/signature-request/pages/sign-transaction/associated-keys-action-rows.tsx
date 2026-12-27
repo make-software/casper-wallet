@@ -25,6 +25,7 @@ import {
   formatAssociatedKeysThreshold,
   getAssociatedKeysTitle,
   isSavedKeyOfAccount,
+  putKeyChangeArgsFirst,
   toGenericContractAction
 } from '@signature-request/pages/sign-transaction/associated-keys-view';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
@@ -332,6 +333,7 @@ export const AssociatedKeysActionRows = ({
           action={toGenericContractAction(action)}
           renderCustomValue={renderKeyArg}
           showInFull
+          orderArgs={putKeyChangeArgsFirst}
         />
       )}
     </LeftAlignedFlexColumn>

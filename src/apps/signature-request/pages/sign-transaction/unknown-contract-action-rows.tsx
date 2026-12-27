@@ -46,26 +46,29 @@ interface UnknownContractActionRowsProps {
     | ITxSignatureRequestWasmAction;
   /** Replaces the default drawing of an argument value; null keeps the default. */
   renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
-  /** Never collapses the card, and shows the contract's hash and name in full. */
+  /** Never collapses the card, shows the contract in full and wraps long text. */
   showInFull?: boolean;
+  /** Changes the order of the arguments; the transaction's order is the default. */
+  orderArgs?: (args: ArgEntry[]) => ArgEntry[];
 }
 
+type ArgEntry = [string, ITxSignatureRequestArg];
+
 const collapsedHeight = 116;
+const maxIndentedLevel = 6;
 
 export const UnknownContractActionRows = ({
   title,
   action,
   renderCustomValue,
-  showInFull = false
+  showInFull = false,
+  orderArgs
 }: UnknownContractActionRowsProps) => {
   const { t } = useTranslation();
   const theme = useTheme();
 
   const renderArg = useCallback(
-    (
-      [key, value]: [string, ITxSignatureRequestArg],
-      level: number
-    ): JSX.Element | null => {
+    ([key, value]: ArgEntry, level: number): JSX.Element | null => {
       const renderValue = () => {
         const customValue = renderCustomValue?.(value);
 
@@ -90,7 +93,10 @@ export const UnknownContractActionRows = ({
           case 'timestamp':
           case 'string':
             return (
-              <AlignedFlexRowContainer gap={SpacingSize.Small}>
+              <AlignedFlexRowContainer
+                gap={SpacingSize.Small}
+                style={showInFull ? { flexWrap: 'wrap' } : undefined}
+              >
                 {value.type === 'number' && (
                   <>
                     {Boolean(key) && (
@@ -295,10 +301,13 @@ export const UnknownContractActionRows = ({
         }
       };
 
+      const isIndented =
+        level > 0 && (!showInFull || level <= maxIndentedLevel);
+
       return (
         <LeftAlignedFlexColumn
           gap={SpacingSize.Small}
-          style={{ marginLeft: level === 0 ? 0 : 16, minHeight: 24 }}
+          style={{ marginLeft: isIndented ? 16 : 0, minHeight: 24 }}
         >
           {renderValue()}
         </LeftAlignedFlexColumn>
@@ -306,12 +315,14 @@ export const UnknownContractActionRows = ({
     },
     [
       renderCustomValue,
+      showInFull,
       t,
       theme.borderRadius.base,
       theme.color.backgroundSecondary
     ]
   );
 
+  const args = Object.entries(action.args);
   const contentRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -330,7 +341,8 @@ export const UnknownContractActionRows = ({
           maxHeight:
             showInFull || expanded ? undefined : `${collapsedHeight}px`,
           overflow: 'hidden',
-          transition: 'max-height 0.3s ease'
+          transition: 'max-height 0.3s ease',
+          wordBreak: showInFull ? 'break-word' : undefined
         }}
       >
         {action.type === 'WASM_PROXY' && (
@@ -412,9 +424,9 @@ export const UnknownContractActionRows = ({
               )}
             </AlignedFlexRowContainer>
           )}
-          {Boolean(Object.entries(action.args).length) && (
+          {Boolean(args.length) && (
             <LeftAlignedFlexColumn gap={SpacingSize.Small}>
-              {...Object.entries(action.args).map(entry => renderArg(entry, 0))}
+              {...(orderArgs?.(args) ?? args).map(entry => renderArg(entry, 0))}
             </LeftAlignedFlexColumn>
           )}
         </SimpleContainer>

@@ -70,6 +70,24 @@ export function isSavedKeyOfAccount(savedKey: string, accountHash: string) {
   }
 }
 
+// The contract's own arguments, then those of a single-key call.
+const KEY_CHANGE_ARGS = [
+  'keys',
+  'weights',
+  'deployment_threshold',
+  'key_management_threshold',
+  'account',
+  'weight'
+];
+
+/** Takes entries because an object always lists number-like names first. */
+export function putKeyChangeArgsFirst<T>(args: [string, T][]): [string, T][] {
+  return [
+    ...KEY_CHANGE_ARGS.flatMap(name => args.filter(([key]) => key === name)),
+    ...args.filter(([key]) => !KEY_CHANGE_ARGS.includes(key))
+  ];
+}
+
 export function toGenericContractAction(
   action: ITxSignatureRequestAssociatedKeysAction
 ): ITxSignatureRequestUnknownContractAction {

@@ -327,6 +327,8 @@ describe('AssociatedKeysActionRows', () => {
 describe('AssociatedKeysActionRows for an undecoded request', () => {
   const UREF = `uref-${HASHES[2]}-007`;
   const COLLAPSED = 'max-height:116px';
+  const BREAKS_LONG_WORDS =
+    /<div style="[^"]*word-break:break-word[^"]*"><section>/;
 
   const accountArg = (value: string): ITxSignatureRequestArg => ({
     type: 'accountLink',
@@ -402,6 +404,74 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
 
   it('is never collapsed', () => {
     expect(render({ isDecoded: false })).not.toContain(COLLAPSED);
+  });
+
+  it('breaks long names, map keys and titles instead of widening the card', () => {
+    const args: Record<string, ITxSignatureRequestArg> = {
+      ['n'.repeat(70)]: { type: 'number', value: '1' }
+    };
+
+    expect(render({ isDecoded: false, args })).toMatch(BREAKS_LONG_WORDS);
+    expect(render({ type: 'UNKNOWN', args })).not.toMatch(BREAKS_LONG_WORDS);
+  });
+
+  it('puts a number under its name when both do not fit on a line', () => {
+    const args: Record<string, ITxSignatureRequestArg> = {
+      keys: {
+        type: 'map',
+        value: { [`account-hash-${HASHES[0]}`]: { type: 'number', value: '3' } }
+      }
+    };
+    const wrappingRow = new RegExp(
+      `<div[^>]*style="flex-wrap:wrap"[^>]*><span[^>]*>account-hash-${HASHES[0]}<.*>3<`
+    );
+
+    expect(render({ isDecoded: false, args })).toMatch(wrappingRow);
+    expect(render({ type: 'UNKNOWN', args })).not.toMatch(wrappingRow);
+  });
+
+  it('stops indenting deeply nested values', () => {
+    const args = {
+      deep: Array.from({ length: 30 }).reduce<ITxSignatureRequestArg>(
+        value => ({ type: 'list', value: [value] }),
+        { type: 'hash', value: HASHES[0] }
+      )
+    };
+    const indents = (html: string) => html.match(/margin-left:16px/g)?.length;
+
+    expect(indents(render({ isDecoded: false, args }))).toBe(6);
+    expect(indents(render({ type: 'UNKNOWN', args }))).toBe(30);
+  });
+
+  it('shows the arguments of the key change before any other', () => {
+    const args: Record<string, ITxSignatureRequestArg> = {
+      0: { type: 'hash', value: '00'.repeat(20000) },
+      note: { type: 'string', value: 'plain text' },
+      weight: { type: 'number', value: '9' },
+      account: accountArg(HASHES[1]),
+      key_management_threshold: { type: 'number', value: '2' },
+      deployment_threshold: { type: 'number', value: '1' },
+      weights: { type: 'hash', value: '0103' },
+      keys: { type: 'list', value: [accountArg(HASHES[0])] }
+    };
+    const namesIn = (html: string) =>
+      [...html.matchAll(/<span[^>]*>([^<]+)/g)]
+        .map(match => match[1])
+        .filter(text => text in args);
+
+    expect(namesIn(render({ isDecoded: false, args }))).toEqual([
+      'keys',
+      'weights',
+      'deployment_threshold',
+      'key_management_threshold',
+      'account',
+      'weight',
+      '0',
+      'note'
+    ]);
+    expect(namesIn(render({ type: 'UNKNOWN', args }))).toEqual(
+      Object.keys(args)
+    );
   });
 
   it('leaves other contract calls as they were', () => {
