@@ -25,7 +25,7 @@ import { getFaviconUrlFromOrigin } from '@libs/ui/components/site-favicon-badge/
 
 import { SignatureRequestAction } from './signature-request-action';
 import { SignatureRequestValue } from './signature-request-value';
-import { mapTxKeyToLabel } from './utils';
+import { getFeeRecord, getFeeTooltip, mapTxKeyToLabel } from './utils';
 
 const ListItemContainer = styled(SpaceBetweenFlexRow)`
   margin: 16px;
@@ -96,14 +96,7 @@ export function SignatureRequestContent({
     network: signatureRequest.chainName,
     txHash: signatureRequest.txHash,
     ...(signatureRequest.memo ? { memo: signatureRequest.memo } : {}),
-    fee: {
-      feeValue: signatureRequest.formattedPaymentAmount,
-      feeSuffix: ` CSPR${
-        signatureRequest.fiatPaymentAmount
-          ? ` (${signatureRequest.fiatPaymentAmount})`
-          : ''
-      }`
-    },
+    fee: getFeeRecord(signatureRequest.payment, t),
     ...(!isKeysEqual(signatureRequest.signingKey, signatureRequest.senderKey)
       ? {
           sender: {
@@ -176,10 +169,7 @@ export function SignatureRequestContent({
                         color="contentPrimary"
                       >
                         <Trans t={t}>
-                          {signatureRequest.action.type === 'CSPR_NATIVE' ||
-                          signatureRequest.action.type === 'AUCTION'
-                            ? 'Fee required to process the transaction'
-                            : 'Transaction payment that limits the transaction processing cost'}
+                          {getFeeTooltip(signatureRequest.payment)}
                         </Trans>
                       </Typography>
                     }

@@ -197,36 +197,47 @@ export const SignWithLedgerInNewWindowPage = () => {
       return;
     }
 
-    if (!(activeAccount && txJson && deployJson)) {
+    if (!(activeAccount && txJson)) {
       return;
     }
 
-    // This page only runs the hardware flow: the secret key is legitimately empty.
-    const secretKey = await fetchAccountSecretKey(activeAccount.name);
-    const KEYS = createAsymmetricKeys(activeAccount.publicKey, secretKey);
+    try {
+      // This page only runs the hardware flow: the secret key is legitimately empty.
+      const secretKey = await fetchAccountSecretKey(activeAccount.name);
+      const KEYS = createAsymmetricKeys(activeAccount.publicKey, secretKey);
 
-    const tx = Transaction.fromJSON(txJson);
-    const deployFallback = Deploy.fromJSON(deployJson);
+      const tx = Transaction.fromJSON(txJson);
+      const deployFallback = deployJson
+        ? Deploy.fromJSON(deployJson)
+        : undefined;
 
-    const signedTx = await signTx(
-      tx,
-      KEYS,
-      activeAccount,
-      deployFallback,
-      changeActiveAccountSupportsWithEvent
-    );
+      const signedTx = await signTx(
+        tx,
+        KEYS,
+        activeAccount,
+        deployFallback,
+        changeActiveAccountSupportsWithEvent
+      );
 
-    sendSignedTx(signedTx, network, casperNetworkApiVersion)
-      .then(hash => {
-        if (recipient) {
-          dispatchToMainStore(recipientPublicKeyAdded(recipient));
-        }
+      sendSignedTx(signedTx, network, casperNetworkApiVersion)
+        .then(hash => {
+          if (recipient) {
+            dispatchToMainStore(recipientPublicKeyAdded(recipient));
+          }
 
-        dispatchToMainStore(accountPendingDeployHashesChanged(hash));
+          dispatchToMainStore(accountPendingDeployHashesChanged(hash));
 
-        setIsSuccess(true);
-      })
-      .catch(reportFailure);
+          setIsSuccess(true);
+        })
+        .catch(reportFailure);
+    } catch (error) {
+      // The hook that runs this logs a Ledger failure's status; the device view draws it.
+      if (isLedgerFailure(error)) {
+        throw error;
+      }
+
+      reportFailure(error);
+    }
   };
 
   const {

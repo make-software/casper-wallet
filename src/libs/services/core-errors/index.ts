@@ -18,6 +18,11 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
     message: 'Already signed',
     description: 'This account has already signed this transaction.'
   },
+  'errors:caller-entry-point': {
+    message: 'Contract not supported',
+    description:
+      'This token’s contract would run the call with full control of your account, so Casper Wallet won’t sign it. Nothing was sent.'
+  },
   'errors:cancel-request-error': {
     message: 'Request cancelled',
     description:
@@ -42,6 +47,11 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
     message: 'Signing failed',
     description:
       'The signature came back empty, so nothing was submitted. Please try signing again.'
+  },
+  'errors:fallback-deploy-mismatch': {
+    message: 'Ledger signing stopped',
+    description:
+      'The transaction for older Ledger apps didn’t match the one you approved, so nothing was signed. Please start the transaction again.'
   },
   'errors:flow-runner-account-mismatch': {
     message: 'Account changed midway',
@@ -129,6 +139,11 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
     message: 'Request timed out',
     description: 'The request took too long to complete. Please try again.'
   },
+  'errors:token-decimals-mismatch': {
+    message: 'Token data doesn’t match',
+    description:
+      'This token’s contract reports different decimals than Casper Wallet shows, so the amount could be wrong.'
+  },
   'errors:transaction-settlement-timeout': {
     message: 'Still waiting on the network',
     description:
@@ -152,6 +167,16 @@ const coreErrorCopy: Record<CoreErrorMessageKey, ICoreErrorCopy> = {
     message: 'Something went wrong',
     description:
       'The server returned an unexpected response. Please try again later.'
+  },
+  'errors:unverified-entry-point': {
+    message: 'Couldn’t verify the contract',
+    description:
+      'Casper Wallet couldn’t confirm how this token’s contract runs the call, so it won’t sign it. Nothing was sent.'
+  },
+  'errors:unverified-token-decimals': {
+    message: 'Couldn’t verify the token',
+    description:
+      'Casper Wallet couldn’t read this token’s decimals from the network, so it won’t sign. Try again later.'
   }
 };
 

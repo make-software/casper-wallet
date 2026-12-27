@@ -26,6 +26,7 @@ import { CsprMarketActionRows } from '@popup/pages/deploy-details/components/act
 import { NativeTransferActionRows } from '@popup/pages/deploy-details/components/action-rows/native-transfer-action-rows';
 import { NftActionsRows } from '@popup/pages/deploy-details/components/action-rows/nft-actions-rows';
 
+import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 
 import { AlignedSpaceBetweenFlexRow } from '@libs/layout';
@@ -103,6 +104,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
           }
           entryPoint={action.entryPoint.toLowerCase() as AuctionEntryPointType}
           contractLink={action.contractLink}
+          isAmountUnknown={!shouldShowActionAmount(action)}
         />
       </Container>
     );
@@ -153,6 +155,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
             action.contractPackageHash ?? action.contractHash ?? ''
           }
           contractLink={action.contractLink}
+          isAmountUnknown={!shouldShowActionAmount(action)}
         />
       </Container>
     );

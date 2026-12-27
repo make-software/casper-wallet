@@ -1,11 +1,17 @@
 import {
+  ApprovalEntryPointError,
   CORE_ERROR_MESSAGE_KEYS,
   CasperTransactionsError,
+  DexError,
   EmptySignatureError,
+  FallbackDeployMismatchError,
   InvalidDeployError,
   KeyPairMismatchError,
   LedgerError,
-  LedgerEventStatus
+  LedgerEventStatus,
+  SwapDecimalsError,
+  TransferDecimalsError,
+  TransferEntryPointError
 } from 'casper-wallet-core';
 
 import { ErrorMessages } from '@src/constants';
@@ -166,5 +172,110 @@ describe('isLedgerFailure', () => {
     [undefined]
   ])('is false for %p', thrown => {
     expect(isLedgerFailure(thrown)).toBe(false);
+  });
+});
+
+describe('v2.2.0 refusals', () => {
+  const callerCopy = {
+    header: 'Contract not supported',
+    content:
+      'This token’s contract would run the call with full control of your account, so Casper Wallet won’t sign it. Nothing was sent.'
+  };
+  const unverifiedCopy = {
+    header: 'Couldn’t verify the contract',
+    content:
+      'Casper Wallet couldn’t confirm how this token’s contract runs the call, so it won’t sign it. Nothing was sent.'
+  };
+  const decimalsMismatchCopy = {
+    header: 'Token data doesn’t match',
+    content:
+      'This token’s contract reports different decimals than Casper Wallet shows, so the amount could be wrong.'
+  };
+  const decimalsUnverifiedCopy = {
+    header: 'Couldn’t verify the token',
+    content:
+      'Casper Wallet couldn’t read this token’s decimals from the network, so it won’t sign. Try again later.'
+  };
+  const fallbackCopy = {
+    header: 'Ledger signing stopped',
+    content:
+      'The transaction for older Ledger apps didn’t match the one you approved, so nothing was signed. Please start the transaction again.'
+  };
+
+  it.each<[string, unknown, { header: string; content: string }]>([
+    [
+      'caller send',
+      new TransferEntryPointError('callerEntryPoint', 'sendTokenTransfer'),
+      callerCopy
+    ],
+    [
+      'unverified NFT send',
+      new TransferEntryPointError('unverifiedEntryPoint', 'sendNftTransfer'),
+      unverifiedCopy
+    ],
+    [
+      'caller approval',
+      new ApprovalEntryPointError('callerEntryPoint'),
+      callerCopy
+    ],
+    [
+      'unverified approval',
+      new ApprovalEntryPointError('unverifiedEntryPoint'),
+      unverifiedCopy
+    ],
+    [
+      'send decimals mismatch',
+      new TransferDecimalsError('decimalsMismatch', 9, 6),
+      decimalsMismatchCopy
+    ],
+    [
+      'send decimals unverified',
+      new TransferDecimalsError('unverifiedDecimals', 9, null),
+      decimalsUnverifiedCopy
+    ],
+    [
+      'swap decimals mismatch',
+      new SwapDecimalsError(
+        'decimalsMismatch',
+        'ab',
+        9,
+        6,
+        'buildSwapTransaction'
+      ),
+      decimalsMismatchCopy
+    ],
+    [
+      'Ledger fallback mismatch',
+      new FallbackDeployMismatchError('hash'),
+      fallbackCopy
+    ]
+  ])('maps a %s to its copy', (_, error, expected) => {
+    expect(getTransactionErrorCopy(error, translate)).toEqual(expected);
+  });
+
+  it('keeps the transport copy when the node is unreachable during an approval', () => {
+    const error = new DexError(
+      Object.assign(new Error('HTTP error'), {
+        statusCode: 502,
+        sourceErr: new Error('bad gateway')
+      }),
+      'buildApprovalTransaction'
+    );
+
+    expect(getTransactionErrorCopy(error, translate).header).toBe(
+      'bad gateway'
+    );
+  });
+
+  it('keeps the raw-message copy when a send gets no response', () => {
+    const error = new CasperTransactionsError(
+      new Error('failed to process http request'),
+      'sendTokenTransfer'
+    );
+
+    expect(getTransactionErrorCopy(error, translate)).toEqual({
+      header: 'failed to process http request',
+      content: ErrorMessages.common.UNKNOWN_ERROR.description
+    });
   });
 });
