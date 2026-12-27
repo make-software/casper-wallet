@@ -1,5 +1,6 @@
 import type {
   ITxSignatureRequest,
+  ITxSignatureRequestAccountAuthority,
   ITxSignatureRequestPayment
 } from 'casper-wallet-core';
 import React from 'react';
@@ -14,6 +15,7 @@ jest.mock('react-i18next', () => ({
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useTranslation: () => ({ t: (key: string) => key })
 }));
+jest.mock('react-inlinesvg', () => ({ __esModule: true, default: () => null }));
 // The real modules need a DOM or an extension context.
 jest.mock('@libs/layout', () => jest.requireActual('@libs/layout/containers'));
 jest.mock('@libs/ui/components', () => ({
@@ -31,7 +33,7 @@ jest.mock('@libs/ui/components', () => ({
   }) => <>{rows.map(renderRow)}</>
 }));
 jest.mock('./signature-request-action', () => ({
-  SignatureRequestAction: () => null
+  SignatureRequestAction: () => <div>action card</div>
 }));
 jest.mock('@libs/ui/components/account-info-row/account-info-row', () => ({
   AccountInfoRow: () => null
@@ -46,7 +48,16 @@ jest.mock('@libs/ui/components/site-favicon-badge/site-favicon-badge', () => ({
   getFaviconUrlFromOrigin: () => null
 }));
 
-const render = (payment: ITxSignatureRequestPayment) =>
+const FIXED_PAYMENT: ITxSignatureRequestPayment = {
+  kind: 'fixed',
+  gasPriceTolerance: 1,
+  additionalComputationFactor: 0
+};
+
+const render = (
+  payment: ITxSignatureRequestPayment,
+  accountAuthority: ITxSignatureRequestAccountAuthority[] = []
+) =>
   renderToStaticMarkup(
     <ThemeProvider theme={lightTheme}>
       <SignatureRequestContent
@@ -59,7 +70,8 @@ const render = (payment: ITxSignatureRequestPayment) =>
             expires: '2030-01-01T00:00:00.000Z',
             signaturesCollected: [],
             formattedPaymentAmount: 'N/A',
-            payment
+            payment,
+            accountAuthority
           } as unknown as ITxSignatureRequest
         }
         signingPublicKeyHex="01aa"
@@ -71,14 +83,29 @@ const render = (payment: ITxSignatureRequestPayment) =>
 
 describe('SignatureRequestContent fee', () => {
   it('takes the fee row and tooltip from the payment model', () => {
-    const html = render({
-      kind: 'fixed',
-      gasPriceTolerance: 1,
-      additionalComputationFactor: 0
-    });
+    const html = render(FIXED_PAYMENT);
 
     expect(html).toContain('Set by the network');
     expect(html).toContain('The network sets this transaction’s cost');
     expect(html).not.toContain('N/A');
+  });
+});
+
+describe('SignatureRequestContent authority notices', () => {
+  it('shows every notice in order between the header and the action card', () => {
+    const html = render(FIXED_PAYMENT, ['customPayment', 'upgradableTarget']);
+    const positions = [
+      'Signature Request',
+      'Custom payment code',
+      'Contract can be changed by its owner',
+      'action card'
+    ].map(text => html.indexOf(text));
+
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it('shows no notice when there is no reason', () => {
+    expect(render(FIXED_PAYMENT)).not.toContain('Custom payment code');
   });
 });
