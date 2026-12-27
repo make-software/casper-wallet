@@ -44,13 +44,16 @@ interface UnknownContractActionRowsProps {
     | ITxSignatureRequestUnknownContractAction
     | ITxSignatureRequestWasmProxyAction
     | ITxSignatureRequestWasmAction;
+  /** Replaces the default drawing of an argument value; null keeps the default. */
+  renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
 }
 
 const collapsedHeight = 116;
 
 export const UnknownContractActionRows = ({
   title,
-  action
+  action,
+  renderCustomValue
 }: UnknownContractActionRowsProps) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -61,6 +64,21 @@ export const UnknownContractActionRows = ({
       level: number
     ): JSX.Element | null => {
       const renderValue = () => {
+        const customValue = renderCustomValue?.(value);
+
+        if (customValue) {
+          return (
+            <>
+              {Boolean(key) && key !== '-' && (
+                <Typography type="captionRegular" color="contentPrimary">
+                  <Trans t={t}>{key.toString()}</Trans>
+                </Typography>
+              )}
+              {customValue}
+            </>
+          );
+        }
+
         switch (value.type) {
           case 'accountLink':
           case 'uref':
@@ -283,7 +301,12 @@ export const UnknownContractActionRows = ({
         </LeftAlignedFlexColumn>
       );
     },
-    [t, theme.borderRadius.base, theme.color.backgroundSecondary]
+    [
+      renderCustomValue,
+      t,
+      theme.borderRadius.base,
+      theme.color.backgroundSecondary
+    ]
   );
 
   const contentRef = useRef<HTMLDivElement>(null);

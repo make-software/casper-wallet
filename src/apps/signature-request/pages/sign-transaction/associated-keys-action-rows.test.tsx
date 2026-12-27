@@ -3,12 +3,13 @@ import type {
   IAssociatedKeyChange,
   ITxSignatureRequest,
   ITxSignatureRequestAccountAuthority,
+  ITxSignatureRequestArg,
   ITxSignatureRequestAssociatedKeysAction
 } from 'casper-wallet-core';
 import { getAccountHashFromPublicKey } from 'casper-wallet-core/src/utils/casperSdk/accountHash';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ThemeProvider } from 'styled-components';
+import { ServerStyleSheet, ThemeProvider } from 'styled-components';
 
 import { lightTheme } from '@libs/ui/theme-config';
 
@@ -48,7 +49,11 @@ jest.mock('@libs/ui/components', () => ({
   SvgIcon: ({ src }: { src: string }) => <img src={src} alt="" />,
   Avatar: () => null,
   RemoteIcon: () => null,
-  CopyToClipboard: () => null
+  CopyToClipboard: ({
+    renderContent
+  }: {
+    renderContent: (props: { isClicked: boolean }) => React.ReactNode;
+  }) => <>{renderContent({ isClicked: false })}</>
 }));
 jest.mock('@libs/ui/components/portal-tooltip/portal-tooltip', () => ({
   PortalTooltip: ({ children }: { children: React.ReactNode }) => (
@@ -68,9 +73,6 @@ jest.mock('@popup/pages/deploy-details/components/common', () => ({
       {children}
     </section>
   )
-}));
-jest.mock('./unknown-contract-action-rows', () => ({
-  UnknownContractActionRows: () => <div>generic card</div>
 }));
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/auction-action-rows',
@@ -96,7 +98,7 @@ jest.mock(
 const WARNING =
   'This request changes which keys control your account. Sign it only if you started it yourself.';
 const STATE_UNKNOWN_NOTE =
-  'The current keys of this account could not be loaded. Keys the account has now may be missing from this list and may be removed, and listed keys may be new.';
+  'The current keys of this account could not be loaded. Keys the account has now may be missing from this list and may be removed, and listed keys may be new. Weights and thresholds may also differ from the current ones.';
 
 const PUBLIC_KEY = `01${'11'.repeat(32)}`;
 const OWN_HASH = getAccountHashFromPublicKey(PUBLIC_KEY);
@@ -118,25 +120,31 @@ const change = (
     ...overrides
   }) as IAssociatedKeyChange;
 
+let sheet: ServerStyleSheet;
+
 const render = ({
   keys = [change(HASHES[0])],
   isCurrentStateKnown = true,
   accountAuthority = [],
-  isDecoded = true
+  isDecoded = true,
+  args = {},
+  type = 'ASSOCIATED_KEYS'
 }: {
   keys?: IAssociatedKeyChange[];
   isCurrentStateKnown?: boolean;
   accountAuthority?: ITxSignatureRequestAccountAuthority[];
   isDecoded?: boolean;
+  args?: Record<string, ITxSignatureRequestArg>;
+  type?: 'ASSOCIATED_KEYS' | 'UNKNOWN';
 } = {}) => {
   const action = {
-    type: 'ASSOCIATED_KEYS',
+    type,
     contractName: 'Associated Key Manager',
     contractPackageHash: 'ff'.repeat(32),
     contractHash: null,
     contractLink: null,
     entryPoint: 'set_associated_keys',
-    args: {},
+    args,
     keysUpdate: isDecoded
       ? {
           keys,
@@ -145,16 +153,20 @@ const render = ({
           isCurrentStateKnown
         }
       : null
-  } as ITxSignatureRequestAssociatedKeysAction;
+  } as unknown as ITxSignatureRequestAssociatedKeysAction;
+
+  sheet = new ServerStyleSheet();
 
   return renderToStaticMarkup(
-    <ThemeProvider theme={lightTheme}>
-      <SignatureRequestAction
-        signatureRequest={
-          { action, accountAuthority } as unknown as ITxSignatureRequest
-        }
-      />
-    </ThemeProvider>
+    sheet.collectStyles(
+      <ThemeProvider theme={lightTheme}>
+        <SignatureRequestAction
+          signatureRequest={
+            { action, accountAuthority } as unknown as ITxSignatureRequest
+          }
+        />
+      </ThemeProvider>
+    )
   );
 };
 
@@ -163,6 +175,23 @@ const classOf = (html: string, text: string) =>
 
 const wrapperClassOf = (html: string, text: string) =>
   html.match(new RegExp(`<div class="([^"]*)"><span[^>]*>${text}<`))?.[1];
+
+/** Declarations the last render applied to any class in `classNames`. */
+const cssOf = (classNames: string | undefined) => {
+  const css = sheet.getStyleTags();
+
+  return (classNames ?? '')
+    .split(' ')
+    .flatMap(name =>
+      [...css.matchAll(new RegExp(`\\.${name}\\{([^}]*)\\}`, 'g'))].map(
+        match => match[1]
+      )
+    )
+    .join('');
+};
+
+const BADGE_BORDER = `border:1px solid ${lightTheme.color.borderPrimary}`;
+const WARNING_TINT = `background-color:${lightTheme.color.backgroundWarning}`;
 
 beforeEach(() => {
   mockAccounts = [];
@@ -207,10 +236,9 @@ describe('AssociatedKeysActionRows', () => {
   it('warns in warning style that keys may be missing when state is unknown', () => {
     const html = render({ isCurrentStateKnown: false });
 
-    expect(wrapperClassOf(html, STATE_UNKNOWN_NOTE)).toBeDefined();
-    expect(wrapperClassOf(html, STATE_UNKNOWN_NOTE)).toBe(
-      wrapperClassOf(html, WARNING)
-    );
+    for (const text of [WARNING, STATE_UNKNOWN_NOTE]) {
+      expect(cssOf(wrapperClassOf(html, text))).toContain(WARNING_TINT);
+    }
   });
 
   it('has no state note when state is known', () => {
@@ -254,8 +282,9 @@ describe('AssociatedKeysActionRows', () => {
       keys: [change(HASHES[0], { accountInfo: info('Mallory', null) })]
     });
 
-    expect(classOf(html, 'New key')).toBeDefined();
-    expect(classOf(html, 'New key')).not.toBe(classOf(html, 'Mallory'));
+    expect(cssOf(classOf(html, 'New key'))).toContain(BADGE_BORDER);
+    expect(cssOf(classOf(html, 'Mallory'))).not.toBe('');
+    expect(cssOf(classOf(html, 'Mallory'))).not.toContain(BADGE_BORDER);
   });
 
   it("names the user's own account by its account hash", () => {
@@ -273,5 +302,72 @@ describe('AssociatedKeysActionRows', () => {
     mockContacts = [{ publicKey: saved, name: 'Bob' }];
 
     expect(render({ keys: [change(OWN_HASH)] })).toMatch(/>Contact<.*>Bob</);
+  });
+
+  it('captions only the key that belongs to the saved account or contact', () => {
+    mockAccounts = [
+      { publicKey: `01${'22'.repeat(32)}`, name: 'Unrelated account' },
+      { publicKey: PUBLIC_KEY, name: 'Main' }
+    ];
+    mockContacts = [
+      { publicKey: `01${'33'.repeat(32)}`, name: 'Unrelated contact' },
+      { publicKey: PUBLIC_KEY, name: 'Bob' }
+    ];
+
+    const own = render({ keys: [change(OWN_HASH)] });
+    const foreign = render({ keys: [change(HASHES[0])] });
+
+    expect(own).toMatch(/>Your account<.*>Main<.*>Contact<.*>Bob</);
+    expect(own).not.toContain('Unrelated');
+    expect(foreign).not.toContain('Your account');
+    expect(foreign).not.toContain('Contact');
+  });
+});
+
+describe('AssociatedKeysActionRows for an undecoded request', () => {
+  const accountArg = (value: string): ITxSignatureRequestArg => ({
+    type: 'accountLink',
+    value,
+    accountInfo: info('Mallory', 'alice.cspr')
+  });
+
+  it.each([
+    ['an account hash', { key: accountArg(HASHES[0]) }, HASHES[0]],
+    ['a public key', { key: accountArg(PUBLIC_KEY) }, PUBLIC_KEY],
+    [
+      'a known contract hash in a list',
+      { keys: { type: 'list', value: [accountArg(mockAuctionHash)] } },
+      mockAuctionHash
+    ],
+    ['a byte array', { key: { type: 'hash', value: HASHES[1] } }, HASHES[1]]
+  ] as [string, Record<string, ITxSignatureRequestArg>, string][])(
+    'shows %s in full',
+    (_, args, hash) => {
+      const html = render({ isDecoded: false, args });
+
+      expect(html).toContain(`>${hash}<`);
+      expect(html).not.toContain('Auction Pool');
+    }
+  );
+
+  it('keeps the argument name and captions the owner names', () => {
+    expect(
+      render({ isDecoded: false, args: { new_key: accountArg(HASHES[0]) } })
+    ).toMatch(/>new_key<.*>Owner name<.*>Mallory<.*>CSPR.name<.*>alice.cspr</);
+  });
+
+  it('leaves the arguments of other contract calls as they were', () => {
+    const html = render({
+      type: 'UNKNOWN',
+      args: {
+        pool: accountArg(mockAuctionHash),
+        key: { type: 'accountLink', value: HASHES[0] },
+        bytes: { type: 'hash', value: HASHES[1] }
+      }
+    });
+
+    expect(html).toContain('>Auction Pool<');
+    expect(html).not.toContain(`>${HASHES[0]}<`);
+    expect(html).not.toContain(`>${HASHES[1]}<`);
   });
 });

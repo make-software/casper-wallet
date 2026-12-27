@@ -139,6 +139,10 @@ describe('isSavedKeyOfAccount', () => {
     expect(isSavedKeyOfAccount(HASH.toUpperCase(), HASH)).toBe(true);
   });
 
+  it('does not match the public key of another account', () => {
+    expect(isSavedKeyOfAccount(`01${'11'.repeat(32)}`, HASH)).toBe(false);
+  });
+
   it('does not match or throw on a value that is not a public key', () => {
     expect(isSavedKeyOfAccount('01abc', HASH)).toBe(false);
   });

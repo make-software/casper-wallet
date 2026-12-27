@@ -13,7 +13,7 @@ export const ASSOCIATED_KEYS_WARNING =
   'This request changes which keys control your account. Sign it only if you started it yourself.';
 
 export const ASSOCIATED_KEYS_STATE_UNKNOWN_NOTE =
-  'The current keys of this account could not be loaded. Keys the account has now may be missing from this list and may be removed, and listed keys may be new.';
+  'The current keys of this account could not be loaded. Keys the account has now may be missing from this list and may be removed, and listed keys may be new. Weights and thresholds may also differ from the current ones.';
 
 export const ASSOCIATED_KEY_CHANGE_LABEL: Record<
   AssociatedKeyChangeKind,

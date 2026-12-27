@@ -1,5 +1,7 @@
 import type {
+  IAccountInfo,
   IAssociatedKeyChange,
+  ITxSignatureRequestArg,
   ITxSignatureRequestAssociatedKeysAction
 } from 'casper-wallet-core';
 import React from 'react';
@@ -45,6 +47,7 @@ import {
   Typography
 } from '@libs/ui/components';
 import { AccountInfoIcon } from '@libs/ui/components/account-info-icon/account-info-icon';
+import { MaybeLink } from '@libs/ui/components/maybe-link/maybe-link';
 
 const WarningBlock = styled.div`
   width: 100%;
@@ -92,38 +95,45 @@ const NameRow = ({ caption, name }: { caption: string; name: string }) => (
  * Draws the hash itself rather than through `AccountInfoRow`: a requester picks these
  * bytes, so they are never truncated or replaced by a known contract's name or icon.
  */
-const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
+const KeyIdentity = ({
+  accountKey,
+  accountInfo,
+  link
+}: {
+  accountKey: string;
+  accountInfo?: IAccountInfo | null;
+  link?: string;
+}) => {
   const { t } = useTranslation();
   const accounts = useSelector(selectVaultAccounts);
   const contacts = useSelector(selectAllContacts);
   const { casperLiveUrl } = useSelector(selectApiConfigBasedOnActiveNetwork);
 
-  const { accountHash, accountInfo, kind } = change;
   const isThisKey = ({ publicKey }: { publicKey: string }) =>
-    isSavedKeyOfAccount(publicKey, accountHash);
+    isSavedKeyOfAccount(publicKey, accountKey);
   const accountName = accounts.find(isThisKey)?.name;
   const contactName = contacts.find(isThisKey)?.name;
-  const changeLabel = ASSOCIATED_KEY_CHANGE_LABEL[kind];
 
   return (
-    <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+    <>
       <AlignedFlexRow gap={SpacingSize.Small}>
         {accountInfo?.brandingLogo ? (
           <RemoteIcon src={accountInfo.brandingLogo} size={20} />
         ) : (
-          <Avatar publicKey={accountHash} size={20} borderRadius={2} />
+          <Avatar publicKey={accountKey} size={20} borderRadius={2} />
         )}
         <HashCell>
           <Link
             color="inherit"
             href={
+              link ??
               accountInfo?.explorerLink ??
-              getBlockExplorerAccountUrl(casperLiveUrl, accountHash)
+              getBlockExplorerAccountUrl(casperLiveUrl, accountKey)
             }
             target="_blank"
           >
             <Hash
-              value={accountHash}
+              value={accountKey}
               variant={HashVariant.CaptionHash}
               color="contentAction"
               withCopyOnSelfClick={false}
@@ -141,6 +151,20 @@ const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
       {accountInfo?.csprName && (
         <NameRow caption={t('CSPR.name')} name={accountInfo.csprName} />
       )}
+    </>
+  );
+};
+
+const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
+  const { t } = useTranslation();
+  const changeLabel = ASSOCIATED_KEY_CHANGE_LABEL[change.kind];
+
+  return (
+    <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+      <KeyIdentity
+        accountKey={change.accountHash}
+        accountInfo={change.accountInfo}
+      />
       <KeyRow>
         <WeightPill type="captionHash" color="contentPrimary">
           {formatAssociatedKeyWeight(change)}
@@ -153,6 +177,41 @@ const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
       </KeyRow>
     </LeftAlignedFlexColumn>
   );
+};
+
+/** Shows key arguments in full; a 32-byte value may be an account hash too. */
+const renderKeyArg = ({
+  type,
+  value,
+  accountInfo,
+  link
+}: ITxSignatureRequestArg) => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  if (type === 'accountLink') {
+    return (
+      <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+        <KeyIdentity accountKey={value} accountInfo={accountInfo} link={link} />
+      </LeftAlignedFlexColumn>
+    );
+  }
+
+  if (type === 'hash' && value.length === 64) {
+    return (
+      <MaybeLink link={link}>
+        <Hash
+          value={value}
+          variant={HashVariant.CaptionHash}
+          color="contentAction"
+          withCopyOnSelfClick={!link}
+        />
+      </MaybeLink>
+    );
+  }
+
+  return null;
 };
 
 const ThresholdRow = ({ label, value }: { label: string; value: string }) => (
@@ -271,6 +330,7 @@ export const AssociatedKeysActionRows = ({
         <UnknownContractActionRows
           title={title}
           action={toGenericContractAction(action)}
+          renderCustomValue={renderKeyArg}
         />
       )}
     </LeftAlignedFlexColumn>
