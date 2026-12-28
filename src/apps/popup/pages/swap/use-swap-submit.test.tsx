@@ -5,6 +5,8 @@ import { Subject, of } from 'rxjs';
 
 import { dispatchToMainStore } from '@background/redux/utils';
 
+import { CasperWalletSupports } from '@content/sdk-types';
+
 import { ISwapReviewData } from './types';
 import { ISwapSubmitApi, useSwapSubmit } from './use-swap-submit';
 
@@ -12,6 +14,7 @@ const mockStartSwap = jest.fn();
 const mockStartWrap = jest.fn();
 const mockNavigate = jest.fn();
 const mockSelectSlippage = jest.fn(() => 1);
+const mockAccountSupports = jest.fn((): string[] => []);
 
 jest.mock('casper-wallet-core', () => ({
   ...jest.requireActual('casper-wallet-core'),
@@ -37,7 +40,10 @@ jest.mock('@background/redux/settings/selectors', () => ({
 // A Ledger account builds its signer synchronously, so `submit` reaches the runner in one tick.
 jest.mock('@background/redux/vault/selectors', () => ({
   selectIsActiveAccountFromLedger: () => true,
-  selectVaultActiveAccount: () => ({ publicKey: 'public-key' })
+  selectVaultActiveAccount: () => ({
+    publicKey: 'public-key',
+    supports: mockAccountSupports()
+  })
 }));
 jest.mock('@background/redux/utils', () => ({
   dispatchToMainStore: jest.fn()
@@ -245,6 +251,20 @@ describe('useSwapSubmit approval carry-over', () => {
 
     finish();
     await firstRun;
+  });
+
+  it('records a Transaction V1 approval as one for a Ledger account that signs V1', async () => {
+    mockAccountSupports.mockReturnValueOnce([
+      CasperWalletSupports.signTransactionV1
+    ]);
+    const [api] = renderHookForReviews(firstReview);
+
+    await press(api);
+
+    expect(lastParked().pendingApproval).toEqual({
+      hash: 'cd',
+      isDeploy: false
+    });
   });
 
   it('hands a parked approval to the next run of the same trade', async () => {
