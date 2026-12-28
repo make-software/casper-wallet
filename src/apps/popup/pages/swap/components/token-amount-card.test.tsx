@@ -135,6 +135,12 @@ describe('TokenAmountCard', () => {
     expect(html).toContain('$1,000.00');
   });
 
+  it('renders an amount above 2^53 with every digit', () => {
+    expect(render({ amount: '9007199254740993' })).toContain(
+      'value="9,007,199,254,740,993"'
+    );
+  });
+
   it('renders the amount in the critical colour when the card has an error', () => {
     expect(renderCss({ hasError: true })).toContain(
       `color:${lightTheme.color.contentActionCritical}`
