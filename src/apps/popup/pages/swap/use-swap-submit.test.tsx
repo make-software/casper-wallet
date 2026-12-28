@@ -1,4 +1,8 @@
-import { LedgerError, LedgerEventStatus } from 'casper-wallet-core';
+import {
+  LedgerError,
+  LedgerEventStatus,
+  initialSwapFlowState
+} from 'casper-wallet-core';
 import React, { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Subject, of } from 'rxjs';
@@ -7,6 +11,7 @@ import { dispatchToMainStore } from '@background/redux/utils';
 
 import { CasperWalletSupports } from '@content/sdk-types';
 
+import { forgetSentApproval } from './swap-run';
 import { ISwapReviewData } from './types';
 import { ISwapSubmitApi, useSwapSubmit } from './use-swap-submit';
 
@@ -224,6 +229,7 @@ describe('useSwapSubmit approval carry-over', () => {
   };
 
   beforeEach(() => {
+    forgetSentApproval();
     mockStartSwap.mockReset();
     mockNavigate.mockClear();
     jest.mocked(dispatchToMainStore).mockClear();
@@ -375,5 +381,60 @@ describe('useSwapSubmit approval carry-over', () => {
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('/error', expect.anything());
+  });
+});
+
+describe('useSwapSubmit after cancelRun', () => {
+  it('shows neither the progress nor the success of the run for another review', async () => {
+    const events$ = new Subject();
+    const cancel = jest.fn();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    mockStartSwap.mockReset();
+    mockStartSwap.mockReturnValue({ events$, done, cancel });
+    const onSubmitted = jest.fn();
+    const otherReview = { kind: 'swap', trade: {} } as ISwapReviewData;
+    const processing: boolean[] = [];
+    let flowState: ISwapSubmitApi['flowState'] | undefined;
+
+    // Setting state during render re-runs the hook with its refs and state kept.
+    const Probe = () => {
+      const [pass, setPass] = useState(0);
+      const api = useSwapSubmit({
+        review: pass < 2 ? swapReview : otherReview,
+        onSubmitted,
+        onLedgerStep: () => undefined
+      });
+      processing[pass] = api.isProcessing;
+      flowState = api.flowState;
+
+      if (pass === 0) {
+        void api.submit();
+        events$.next({ type: 'approval:checking' });
+      } else if (pass === 1) {
+        api.cancelRun();
+      } else if (pass === 2) {
+        events$.next({ type: 'swap:signing' });
+        events$.next({ type: 'swap:sent', hash: 'cd' });
+      }
+
+      if (pass < 3) {
+        setPass(pass + 1);
+      }
+
+      return null;
+    };
+
+    renderToStaticMarkup(<Probe />);
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(processing).toEqual([false, true, false, false]);
+    expect(flowState).toEqual({ kind: 'swap', state: initialSwapFlowState });
+    expect(onSubmitted).not.toHaveBeenCalled();
+
+    finish();
+    await done;
   });
 });

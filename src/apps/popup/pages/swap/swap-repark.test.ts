@@ -4,7 +4,6 @@ import { ILedgerSwapPayload } from '@popup/pages/swap/ledger-trade';
 import {
   isParkedFor,
   isSameSwapTerms,
-  resolveApprovalToCarry,
   resolveParkedSwapPayload,
   withoutPendingApproval
 } from '@popup/pages/swap/swap-repark';
@@ -173,71 +172,6 @@ describe('isSameSwapTerms', () => {
     ['slippage', { ...terms, slippage: 50 }]
   ])('does not hold when the %s changes', (_, next) => {
     expect(isSameSwapTerms(terms, next)).toBe(false);
-  });
-});
-
-describe('resolveApprovalToCarry', () => {
-  it('carries the approval into the same trade', () => {
-    expect(resolveApprovalToCarry(parkedWithApproval, terms)).toEqual(
-      pendingApproval
-    );
-  });
-
-  it('carries the approval into a requote of the same trade', () => {
-    const requoted: ISwapQuotedTrade = {
-      ...trade,
-      secondToken: {
-        ...trade.secondToken,
-        amountRaw: '1900000000000000000000'
-      },
-      path: ['0'.repeat(64), 'a'.repeat(64), 'f'.repeat(64)]
-    };
-
-    expect(
-      resolveApprovalToCarry(parkedWithApproval, { ...terms, trade: requoted })
-    ).toEqual(pendingApproval);
-  });
-
-  it.each<[string, { trade: ISwapQuotedTrade; slippage: number }]>([
-    [
-      'pay token',
-      {
-        ...terms,
-        trade: {
-          ...trade,
-          firstToken: { ...trade.firstToken, packageHash: 'c'.repeat(64) }
-        }
-      }
-    ],
-    [
-      'receive token',
-      {
-        ...terms,
-        trade: {
-          ...trade,
-          secondToken: { ...trade.secondToken, packageHash: 'c'.repeat(64) }
-        }
-      }
-    ],
-    [
-      'pay amount',
-      {
-        ...terms,
-        trade: {
-          ...trade,
-          firstToken: { ...trade.firstToken, amountRaw: '500000000001' }
-        }
-      }
-    ],
-    ['slippage', { ...terms, slippage: 50 }]
-  ])('drops the approval when the %s changes', (_, next) => {
-    expect(resolveApprovalToCarry(parkedWithApproval, next)).toBeUndefined();
-  });
-
-  it('has nothing to carry from an empty park, a wrap or a swap without an approval', () => {
-    expect(resolveApprovalToCarry(null, terms)).toBeUndefined();
-    expect(resolveApprovalToCarry(parkedWrap, terms)).toBeUndefined();
-    expect(resolveApprovalToCarry(parkedSwap, terms)).toBeUndefined();
   });
 });
 

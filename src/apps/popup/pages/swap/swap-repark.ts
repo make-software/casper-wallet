@@ -23,13 +23,6 @@ export const isParkedFor = (
 ): parked is ParkedSwap =>
   parked?.kind === 'swap' && terms != null && isSameSwapTerms(parked, terms);
 
-/** The approval a new attempt at `terms` must wait for instead of paying for a second one. */
-export const resolveApprovalToCarry = (
-  parked: ILedgerSwapPayload | null,
-  terms: SwapTerms
-): ParkedSwap['pendingApproval'] =>
-  isParkedFor(parked, terms) ? parked.pendingApproval : undefined;
-
 export const withoutPendingApproval = (
   payload: ILedgerSwapPayload
 ): ILedgerSwapPayload => {
