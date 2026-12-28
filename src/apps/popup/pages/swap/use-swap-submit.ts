@@ -67,7 +67,13 @@ import {
 } from './flow-events';
 import { ILedgerSwapPayload, serializeLedgerSwapPayload } from './ledger-trade';
 import { toStartSwapFlowParams } from './swap-flow-params';
-import { resolveParkedSwapPayload } from './swap-repark';
+import {
+  SwapTerms,
+  isParkedFor,
+  resolveApprovalToCarry,
+  resolveParkedSwapPayload,
+  withoutPendingApproval
+} from './swap-repark';
 import { ISwapReviewData } from './types';
 
 interface UseSwapSubmitParams {
@@ -123,6 +129,8 @@ export const useSwapSubmit = ({
   // The payload last dispatched to the store, kept so a re-park can amend it (carrying a
   // recorded approval forward) instead of rebuilding it from settings that may have moved on.
   const parkedPayloadRef = useRef<ILedgerSwapPayload | null>(null);
+  // The swap the running flow signs; what is parked can move on to another review meanwhile.
+  const runTermsRef = useRef<SwapTerms | null>(null);
 
   const activeAccount = useSelector(selectVaultActiveAccount);
   const isLedgerAccount = useSelector(selectIsActiveAccountFromLedger);
@@ -158,6 +166,25 @@ export const useSwapSubmit = ({
     }
   }, []);
 
+  // The device signs nothing while an approval is outstanding, so a Ledger failure leaves none
+  // to wait for. The trade stays parked for the retry.
+  const clearPendingApproval = useCallback(() => {
+    const parked = parkedPayloadRef.current;
+
+    if (parked?.kind !== 'swap' || parked.pendingApproval == null) {
+      return;
+    }
+
+    const cleared = withoutPendingApproval(parked);
+    parkedPayloadRef.current = cleared;
+
+    if (permissionWindowIdRef.current == null) {
+      dispatchToMainStore(
+        ledgerSwapPayloadChanged(serializeLedgerSwapPayload(cleared))
+      );
+    }
+  }, []);
+
   useEffect(
     () => () => {
       subscriptionRef.current?.unsubscribe();
@@ -175,7 +202,9 @@ export const useSwapSubmit = ({
       updateSubmitGuard({ type: 'release' });
 
       // The Ledger views render their own failures; reporting one here would double up.
-      if (!isLedgerFailure(error)) {
+      if (isLedgerFailure(error)) {
+        clearPendingApproval();
+      } else {
         const { header, content } = getTransactionErrorCopy(error, key =>
           t(key)
         );
@@ -191,7 +220,7 @@ export const useSwapSubmit = ({
         );
       }
     },
-    [navigate, t, updateSubmitGuard]
+    [clearPendingApproval, navigate, t, updateSubmitGuard]
   );
 
   const applyOutcome = useCallback(
@@ -207,6 +236,10 @@ export const useSwapSubmit = ({
             clearParkedPayload();
             onSubmitted();
 
+            break;
+          }
+
+          if (!isParkedFor(parkedPayloadRef.current, runTermsRef.current)) {
             break;
           }
 
@@ -275,11 +308,13 @@ export const useSwapSubmit = ({
       return;
     }
 
-    // A resumed attempt carries forward whatever approval the previous one already recorded.
-    const previouslyParked = parkedPayloadRef.current;
+    // A resumed attempt at the same swap carries forward the approval it already recorded.
     const pendingApproval =
-      review.kind === 'swap' && previouslyParked?.kind === 'swap'
-        ? previouslyParked.pendingApproval
+      review.kind === 'swap'
+        ? resolveApprovalToCarry(parkedPayloadRef.current, {
+            trade: review.trade,
+            slippage
+          })
         : undefined;
 
     // Snapshots the slippage and deadline in force now, not what the settings sheet holds later.
@@ -401,12 +436,13 @@ export const useSwapSubmit = ({
         updateSubmitGuard({ type: 'release' });
       } else {
         const runner = createSwapFlowRunner(deps);
-        // Carries forward whatever the previous attempt recorded, so a retry after a failure
-        // waits for that approval instead of paying for a second one.
-        const pendingApproval =
-          parkedPayloadRef.current?.kind === 'swap'
-            ? parkedPayloadRef.current.pendingApproval
-            : undefined;
+        const terms: SwapTerms = { trade: review.trade, slippage };
+        runTermsRef.current = terms;
+
+        const pendingApproval = resolveApprovalToCarry(
+          parkedPayloadRef.current,
+          terms
+        );
         const handle = runner.start(
           toStartSwapFlowParams({
             kind: 'swap',
