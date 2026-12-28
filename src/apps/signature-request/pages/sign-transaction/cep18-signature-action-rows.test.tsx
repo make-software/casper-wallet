@@ -66,12 +66,16 @@ jest.mock('@popup/pages/deploy-details/components/common', () => ({
   AmountRow: ({
     label,
     amount,
-    symbol
+    symbol,
+    wrapAmount
   }: {
     label: string;
     amount: string;
     symbol: string;
-  }) => <p>{`${label} ${amount} ${symbol}`}</p>,
+    wrapAmount?: boolean;
+  }) => (
+    <p data-wraps={Boolean(wrapAmount)}>{`${label} ${amount} ${symbol}`}</p>
+  ),
   ContractInfoRow: ({ contractName }: { contractName: string }) => (
     <p>{contractName}</p>
   ),
@@ -146,6 +150,10 @@ describe('Cep18SignatureActionRows', () => {
 
     expect(html).toContain(`>${mockAuctionHash}<`);
     expect(html).not.toContain('Auction Pool');
+  });
+
+  it('asks for the amount to wrap in full', () => {
+    expect(render()).toContain('<p data-wraps="true">of 5 TKN</p>');
   });
 
   it('never prints an unreadable amount', () => {

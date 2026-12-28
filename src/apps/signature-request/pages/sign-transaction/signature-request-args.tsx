@@ -3,6 +3,8 @@ import React, { type JSX, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled, { useTheme } from 'styled-components';
 
+import { showInvisibleCharacters } from '@signature-request/pages/sign-transaction/visible-text';
+
 import {
   AlignedFlexRow,
   LeftAlignedFlexColumn,
@@ -22,11 +24,28 @@ export type ArgEntry = [string, ITxSignatureRequestArg];
 
 const maxIndentedLevel = 6;
 
+const ArgName: React.FC<{ name: string; inline?: boolean }> = ({
+  name,
+  inline = false
+}) => (
+  <Typography
+    type="captionRegular"
+    color="contentPrimary"
+    style={{
+      overflowWrap: 'anywhere',
+      minWidth: 0,
+      marginRight: inline ? 8 : undefined
+    }}
+  >
+    {showInvisibleCharacters(name.toString())}
+  </Typography>
+);
+
 interface SignatureRequestArgsProps {
   args: Record<string, ITxSignatureRequestArg>;
   /** Replaces the default drawing of an argument value; null keeps the default. */
   renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
-  /** Wraps long rows and stops indenting deeply nested values. */
+  /** Stops indenting deeply nested values. */
   showInFull?: boolean;
   /** Changes the order of the arguments; the transaction's order is the default. */
   orderArgs?: (args: ArgEntry[]) => ArgEntry[];
@@ -49,11 +68,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
         if (customValue) {
           return (
             <>
-              {Boolean(key) && key !== '-' && (
-                <Typography type="captionRegular" color="contentPrimary">
-                  {key.toString()}
-                </Typography>
-              )}
+              {Boolean(key) && key !== '-' && <ArgName name={key} />}
               {customValue}
             </>
           );
@@ -69,15 +84,11 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
             return (
               <AlignedFlexRowContainer
                 gap={SpacingSize.Small}
-                style={showInFull ? { flexWrap: 'wrap' } : undefined}
+                style={{ flexWrap: 'wrap' }}
               >
                 {value.type === 'number' && (
                   <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        {key.toString()}
-                      </Typography>
-                    )}
+                    {Boolean(key) && <ArgName name={key} />}
                     <Typography
                       type={'captionHash'}
                       color={'contentPrimary'}
@@ -95,11 +106,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
 
                 {value.type === 'accountLink' && (
                   <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        {key.toString()}
-                      </Typography>
-                    )}
+                    {Boolean(key) && <ArgName name={key} />}
                     <AccountInfoRow
                       publicKey={value.value.toString()}
                       isAction
@@ -113,11 +120,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                 )}
                 {value.type === 'uref' && (
                   <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        {key.toString()}
-                      </Typography>
-                    )}
+                    {Boolean(key) && <ArgName name={key} />}
                     <MaybeLink link={value.link}>
                       <Hash
                         value={value.value.toString()}
@@ -133,11 +136,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                 )}
                 {value.type === 'hash' && (
                   <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        {key.toString()}
-                      </Typography>
-                    )}
+                    {Boolean(key) && <ArgName name={key} />}
                     <MaybeLink link={value.link}>
                       <Hash
                         value={value.value.toString()}
@@ -153,31 +152,15 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                 )}
                 {value.type === 'string' && (
                   <span style={{ wordBreak: 'break-word' }}>
-                    {Boolean(key) && (
-                      <Typography
-                        type="captionRegular"
-                        color="contentPrimary"
-                        style={{ marginRight: 8 }}
-                      >
-                        {key.toString()}
-                      </Typography>
-                    )}
+                    {Boolean(key) && <ArgName name={key} inline />}
                     <Typography type={'captionHash'} color={'contentPrimary'}>
-                      {value.value.toString()}
+                      {showInvisibleCharacters(value.value.toString())}
                     </Typography>
                   </span>
                 )}
                 {value.type === 'timestamp' && (
                   <span style={{ wordBreak: 'break-word' }}>
-                    {Boolean(key) && (
-                      <Typography
-                        type="captionRegular"
-                        color="contentPrimary"
-                        style={{ marginRight: 8 }}
-                      >
-                        {key.toString()}
-                      </Typography>
-                    )}
+                    {Boolean(key) && <ArgName name={key} inline />}
                     <Typography type={'captionHash'} color={'contentPrimary'}>
                       {formatDate(value.value.toString())}
                     </Typography>
@@ -193,15 +176,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
 
             return (
               <>
-                {Boolean(key) && key !== '-' && (
-                  <Typography
-                    type="captionRegular"
-                    color="contentPrimary"
-                    style={{ marginRight: 8 }}
-                  >
-                    {key.toString()}
-                  </Typography>
-                )}
+                {Boolean(key) && key !== '-' && <ArgName name={key} inline />}
                 {...value.value
                   .map(arg => renderArg(['-', arg], level + 1))
                   .flat()}
@@ -215,15 +190,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
 
             return (
               <>
-                {Boolean(key) && key !== '-' && (
-                  <Typography
-                    type="captionRegular"
-                    color="contentPrimary"
-                    style={{ marginRight: 8 }}
-                  >
-                    {key.toString()}
-                  </Typography>
-                )}
+                {Boolean(key) && key !== '-' && <ArgName name={key} inline />}
                 {...Object.entries(value.value)
                   .map(entry => renderArg(entry, level + 1))
                   .flat()}
@@ -254,15 +221,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
 
             return (
               <>
-                {Boolean(key) && key !== '-' && (
-                  <Typography
-                    type="captionRegular"
-                    color="contentPrimary"
-                    style={{ marginRight: 8 }}
-                  >
-                    {key.toString()}
-                  </Typography>
-                )}
+                {Boolean(key) && key !== '-' && <ArgName name={key} inline />}
                 {...value.value
                   .map(arg => renderArg(['-', arg], level + 1))
                   .flat()}

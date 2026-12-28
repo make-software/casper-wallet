@@ -51,6 +51,26 @@ interface UnknownContractActionRowsProps {
 
 const collapsedHeight = 116;
 
+const BURN_ARGS = ['amount', 'source'];
+
+const putBurnArgsFirst = (args: ArgEntry[]): ArgEntry[] => [
+  ...BURN_ARGS.flatMap(name => args.filter(([key]) => key === name)),
+  ...args.filter(([key]) => !BURN_ARGS.includes(key))
+];
+
+const renderUrefInFull = ({ type, value, link }: ITxSignatureRequestArg) =>
+  type === 'uref' && typeof value === 'string' ? (
+    <MaybeLink link={link}>
+      <Hash
+        value={value}
+        variant={HashVariant.CaptionHash}
+        label={'Uref'}
+        color="contentPrimary"
+        withCopyOnSelfClick={!link}
+      />
+    </MaybeLink>
+  ) : null;
+
 export const UnknownContractActionRows = ({
   title,
   action,
@@ -133,7 +153,8 @@ export const UnknownContractActionRows = ({
         <Typography type="captionRegular" color="contentPrimary">
           <Trans t={t}>
             This transaction burns CSPR. The amount could not be summarized,
-            check the arguments below.
+            check the arguments below: amount is in motes (1 CSPR =
+            1,000,000,000 motes).
           </Trans>
         </Typography>
       )}
@@ -242,9 +263,14 @@ export const UnknownContractActionRows = ({
             )}
           <SignatureRequestArgs
             args={action.args}
-            renderCustomValue={renderCustomValue}
+            renderCustomValue={
+              renderCustomValue ??
+              (isUnsummarizedBurn ? renderUrefInFull : undefined)
+            }
             showInFull={inFull}
-            orderArgs={orderArgs}
+            orderArgs={
+              orderArgs ?? (isUnsummarizedBurn ? putBurnArgsFirst : undefined)
+            }
           />
           {isTxSignatureRequestWasmProxyAction(action) &&
             Object.keys(action.proxyArgs).length > 0 && (

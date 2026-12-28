@@ -160,7 +160,7 @@ describe('UnknownContractActionRows burn and named key', () => {
   };
 
   it('shows the amount and the main purse above the collapsible area', () => {
-    const markup = renderCard({ burn });
+    const markup = renderCard({ nativeEntryPoint: 'Burn', burn });
 
     const label = markup.indexOf('Burns');
     const amount = markup.indexOf('5 CSPR ($0.10)');
@@ -171,18 +171,23 @@ describe('UnknownContractActionRows burn and named key', () => {
     expect(amount).toBeGreaterThan(label);
     expect(source).toBeGreaterThan(amount);
     expect(collapsible).toBeGreaterThan(source);
+    expect(markup).not.toContain('could not be summarized');
   });
 
   it('shows another source purse in full above the collapsible area', () => {
     const sourcePurse = `uref-${'ab'.repeat(32)}-007`;
 
-    const markup = renderCard({ burn: { ...burn, sourcePurse } });
+    const markup = renderCard({
+      nativeEntryPoint: 'Burn',
+      burn: { ...burn, sourcePurse }
+    });
 
     const purse = markup.indexOf(sourcePurse);
 
     expect(purse).toBeGreaterThan(-1);
     expect(markup.indexOf('max-height:116px')).toBeGreaterThan(purse);
     expect(markup).not.toContain('from your main purse');
+    expect(markup).not.toContain('could not be summarized');
   });
 
   it('has no burn rows without a burn', () => {
@@ -203,6 +208,39 @@ describe('UnknownContractActionRows burn and named key', () => {
     expect(warning).toBeGreaterThan(-1);
     expect(markup.indexOf('5,000,000,000')).toBeGreaterThan(warning);
     expect(markup).not.toContain('max-height:116px');
+  });
+
+  describe('native Burn whose amount it cannot summarize', () => {
+    const source = `uref-${'ab'.repeat(32)}-007`;
+
+    const markup = () =>
+      renderCard({
+        nativeEntryPoint: 'Burn',
+        args: {
+          memo: { type: 'string', value: 'dapp-text' },
+          source: { type: 'uref', value: source },
+          amount: { type: 'number', value: '5000000000000' }
+        }
+      } as unknown as Partial<ITxSignatureRequestUnknownContractAction>);
+
+    it('says the amount is in motes', () => {
+      expect(markup()).toContain(
+        'amount is in motes (1 CSPR = 1,000,000,000 motes)'
+      );
+    });
+
+    it('lists the amount and the source before the other arguments', () => {
+      const amount = markup().indexOf('5,000,000,000,000');
+      const purse = markup().indexOf('>source<');
+
+      expect(amount).toBeGreaterThan(-1);
+      expect(purse).toBeGreaterThan(amount);
+      expect(markup().indexOf('dapp-text')).toBeGreaterThan(purse);
+    });
+
+    it('shows the source purse in full', () => {
+      expect(markup()).toContain(source);
+    });
   });
 
   it('names the targeted named key', () => {

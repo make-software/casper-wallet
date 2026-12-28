@@ -44,6 +44,18 @@ const hostile = [
   '$t(Cancel)'
 ];
 
+const argTypes: [string, unknown][] = [
+  ['number', '1'],
+  ['accountLink', 'key'],
+  ['uref', 'uref'],
+  ['hash', 'hash'],
+  ['string', 'value'],
+  ['timestamp', '2026-01-01T00:00:00Z'],
+  ['list', []],
+  ['map', {}],
+  ['tuple', []]
+];
+
 const arg = (type: string, value: unknown) =>
   ({ type, value }) as unknown as ITxSignatureRequestArg;
 
@@ -92,5 +104,92 @@ describe('SignatureRequestArgs dApp-supplied text', () => {
     );
 
     expect(markup).toContain(`>${escaped(name)}</span>`);
+  });
+
+  const invisible: [string, string][] = [
+    [
+      'refund \u202Eelbadnufer-non\u202C',
+      'refund \\u202Eelbadnufer-non\\u202C'
+    ],
+    ['amount\u200B', 'amount\\u200B']
+  ];
+
+  it.each(invisible)(
+    'shows the invisible characters of the string value %j',
+    (text, shown) => {
+      const markup = textOf(
+        <SignatureRequestArgs args={{ memo: arg('string', text) }} />
+      );
+
+      expect(markup).toContain(`>${shown}</span>`);
+    }
+  );
+
+  it.each(argTypes)(
+    'shows the invisible characters in the name of a %s argument',
+    (type, value) => {
+      invisible.forEach(([name, shown]) => {
+        const markup = textOf(
+          <SignatureRequestArgs args={{ [name]: arg(type, value) }} />
+        );
+
+        expect(markup).toContain(`>${shown}</span>`);
+      });
+    }
+  );
+
+  it.each(invisible)(
+    'shows the invisible characters of the name %j above a custom value',
+    (name, shown) => {
+      const markup = textOf(
+        <SignatureRequestArgs
+          args={{ [name]: arg('string', 'value') }}
+          renderCustomValue={() => <i />}
+        />
+      );
+
+      expect(markup).toContain(`>${shown}</span>`);
+    }
+  );
+});
+
+describe('SignatureRequestArgs long names', () => {
+  const longName = 'n'.repeat(70);
+  const breakingName = new RegExp(
+    `<span[^>]*style="[^"]*overflow-wrap:anywhere;min-width:0[^"]*"[^>]*>${longName}</span>`
+  );
+
+  it.each(argTypes)('breaks the long name of a %s argument', (type, value) => {
+    const markup = textOf(
+      <SignatureRequestArgs args={{ [longName]: arg(type, value) }} />
+    );
+
+    expect(markup).toMatch(breakingName);
+  });
+
+  it('breaks a long name above a custom value', () => {
+    const markup = textOf(
+      <SignatureRequestArgs
+        args={{ [longName]: arg('string', 'value') }}
+        renderCustomValue={() => <i />}
+      />
+    );
+
+    expect(markup).toMatch(breakingName);
+  });
+
+  it.each([
+    ['number', '1'],
+    ['accountLink', 'key'],
+    ['uref', 'uref'],
+    ['hash', 'hash']
+  ])('puts a %s value under a name that fills the line', (type, value) => {
+    const markup = textOf(
+      <SignatureRequestArgs args={{ [longName]: arg(type, value) }} />
+    );
+
+    expect(markup).toMatch(
+      new RegExp(`<div[^>]*style="flex-wrap:wrap"[^>]*><span[^>]*>${longName}<`)
+    );
   });
 });

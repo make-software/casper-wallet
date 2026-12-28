@@ -427,7 +427,7 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
     );
 
     expect(render({ isDecoded: false, args })).toMatch(wrappingRow);
-    expect(render({ type: 'UNKNOWN', args })).not.toMatch(wrappingRow);
+    expect(render({ type: 'UNKNOWN', args })).toMatch(wrappingRow);
   });
 
   it('stops indenting deeply nested values', () => {

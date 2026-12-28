@@ -237,13 +237,16 @@ interface AmountRowProps {
   amount: string;
   symbol: string;
   fiatAmount?: string;
+  /** Wraps a long amount in full instead of cutting it, for an amount being signed. */
+  wrapAmount?: boolean;
 }
 
 export const AmountRow = ({
   label,
   amount,
   symbol,
-  fiatAmount
+  fiatAmount,
+  wrapAmount = false
 }: AmountRowProps) => {
   const { t } = useTranslation();
 
@@ -257,7 +260,7 @@ export const AmountRow = ({
           <Trans t={t}>{label}</Trans>
         </Typography>
       )}
-      <Typography type="bodyHash" ellipsis>
+      <Typography type="bodyHash" ellipsis={!wrapAmount} wordBreak={wrapAmount}>
         {amount}
       </Typography>
       <Typography type="bodyHash" color="contentSecondary">

@@ -5,6 +5,7 @@ import type {
   ITxSignatureRequestCep18Action,
   ITxSignatureRequestNFTAction
 } from 'casper-wallet-core';
+import { getAccountHashFromPublicKey } from 'casper-wallet-core/src/utils/casperSdk/accountHash';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeProvider } from 'styled-components';
@@ -12,6 +13,11 @@ import { ThemeProvider } from 'styled-components';
 import { lightTheme } from '@libs/ui/theme-config';
 
 import { SignatureRequestAction } from './signature-request-action';
+
+const PUBLIC_KEY = `01${'11'.repeat(32)}`;
+const SAVED_HASH = getAccountHashFromPublicKey(PUBLIC_KEY);
+
+let mockSavedKeys: { publicKey: string; name: string }[] = [];
 
 jest.mock('react-i18next', () => ({
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -26,10 +32,10 @@ jest.mock('@background/redux/settings/selectors', () => ({
   })
 }));
 jest.mock('@background/redux/vault/selectors', () => ({
-  selectVaultAccounts: () => []
+  selectVaultAccounts: () => mockSavedKeys
 }));
 jest.mock('@background/redux/contacts/selectors', () => ({
-  selectAllContacts: () => []
+  selectAllContacts: () => mockSavedKeys
 }));
 // The real modules need a DOM or an extension context.
 jest.mock('@hooks/use-is-dark-mode', () => ({ useIsDarkMode: () => false }));
@@ -137,6 +143,32 @@ describe('SignatureRequestAction NFT', () => {
     expect(render({ ownerKey: null, ownerKeyType: null })).not.toContain(
       'owned by'
     );
+  });
+
+  describe('with an owner whose bytes match a saved account and contact', () => {
+    beforeEach(() => {
+      mockSavedKeys = [{ publicKey: PUBLIC_KEY, name: 'Main' }];
+    });
+    afterEach(() => {
+      mockSavedKeys = [];
+    });
+
+    it('names an account key', () => {
+      expect(render({ ownerKey: SAVED_HASH })).toMatch(
+        />owned by<.*>Your account<.*>Contact</
+      );
+    });
+
+    it('never names a contract key', () => {
+      const html = render({
+        ownerKey: SAVED_HASH,
+        ownerKeyType: 'contractHash'
+      });
+
+      expect(html).toMatch(/>owned by<.*>Contract</);
+      expect(html).not.toContain('Your account');
+      expect(html).not.toContain('>Contact<');
+    });
   });
 
   it('lists other arguments under their caption', () => {

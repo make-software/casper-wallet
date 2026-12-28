@@ -59,6 +59,7 @@ export const Cep18SignatureActionRows: React.FC<{
           symbol={amount.symbol}
           fiatAmount={amount.fiat}
           label={amountLabel}
+          wrapAmount
         />
       )}
       <ContractInfoRow
