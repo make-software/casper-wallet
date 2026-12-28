@@ -4,6 +4,7 @@ import {
   ISwapFlowDeps,
   ISwapFlowState,
   ITransactionStatusRepository,
+  IWaitForTransactionParams,
   IWrapFlowState,
   SwapFlowEvent,
   WrapFlowEvent,
@@ -15,6 +16,7 @@ import {
   initialSwapFlowState,
   initialWrapFlowState,
   isLedgerSignatureCancelled,
+  isTransactionTimeoutError,
   swapFlowReducer,
   wrapFlowReducer
 } from 'casper-wallet-core';
@@ -89,8 +91,8 @@ import {
   ISwapRunTarget,
   createCancellableSigner,
   findBlockingRun,
-  forgetFailedApproval,
   forgetSentApproval,
+  forgetSettledApproval,
   openSwapRun,
   recallSentApproval,
   rememberSentApproval,
@@ -143,23 +145,59 @@ const resettableWrapReducer = (
 ): IWrapFlowState =>
   event.type === 'reset' ? initialWrapFlowState : wrapFlowReducer(state, event);
 
-// JSON-RPC codes are negative; transport errors can carry positive ones.
-const isNodeRejection = (error: unknown): boolean =>
-  (getNodeErrorDetails(error)?.code ?? 0) < 0;
+// InvalidDeploy and InvalidTransaction. Any other error leaves open whether the node took it.
+const REFUSED_TRANSACTION_RPC_CODES = [-32008, -32016];
 
-// An approval that failed on chain grants nothing, so a retry must not wait for it.
+const isNodeRejection = (error: unknown): boolean => {
+  const code = getNodeErrorDetails(error)?.code;
+
+  return code != null && REFUSED_TRANSACTION_RPC_CODES.includes(code);
+};
+
+// An approval that failed on chain or outlived its TTL grants nothing, so a retry must not wait
+// for it. A lookup error or a cancelled wait says nothing about it.
 const approvalAwareStatusRepository: ITransactionStatusRepository = {
   observeTransaction: params =>
     transactionStatusRepository.observeTransaction(params),
   waitForTransaction: async params => {
-    const outcome =
-      await transactionStatusRepository.waitForTransaction(params);
+    try {
+      const outcome =
+        await transactionStatusRepository.waitForTransaction(params);
 
-    if (outcome.status === 'failure') {
-      forgetFailedApproval(params.hash);
+      if (outcome.status === 'failure') {
+        forgetSettledApproval(params.hash);
+      }
+
+      return outcome;
+    } catch (error) {
+      if (isTransactionTimeoutError(error)) {
+        forgetSettledApproval(params.hash);
+      }
+
+      throw error;
     }
+  }
+};
 
-    return outcome;
+// Long enough for one lookup; the user is waiting for the success screen.
+const SENT_RUN_LOOKUP_TIMEOUT_MS = 5_000;
+
+// Only an executed failure counts: a pending transaction or a failed lookup proves nothing.
+const hasFailedOnChain = async (
+  params: Pick<IWaitForTransactionParams, 'hash' | 'isDeploy' | 'network'>,
+  signal: AbortSignal
+): Promise<boolean> => {
+  try {
+    const outcome = await transactionStatusRepository.waitForTransaction({
+      ...params,
+      timeoutMs: SENT_RUN_LOOKUP_TIMEOUT_MS,
+      lookupGraceMs: 0,
+      signal
+    });
+
+    return outcome.status === 'failure';
+  } catch {
+    return false;
   }
 };
 
@@ -326,7 +364,8 @@ export const useSwapSubmit = ({
             if (run.isCancelled()) {
               rememberUnseenRun(run.target, {
                 kind: 'sent',
-                hash: outcome.hash
+                hash: outcome.hash,
+                isDeploy: !supportsTransactionV1
               });
             }
           } else if (outcome.hash !== carriedApprovalHash) {
@@ -563,7 +602,31 @@ export const useSwapSubmit = ({
         setIsWaitingForPreviousRun(false);
       }
 
-      const unseen = takeUnseenRun(target);
+      let unseen = takeUnseenRun(target);
+
+      // A swap that went out and reverted is no success to show: it is sent again instead.
+      if (unseen?.kind === 'sent') {
+        const lookup = new AbortController();
+        run.onCancel(() => lookup.abort());
+        setIsWaitingForPreviousRun(true);
+
+        const hasFailed = await hasFailedOnChain(
+          { hash: unseen.hash, isDeploy: unseen.isDeploy, network },
+          lookup.signal
+        );
+
+        if (run.isCancelled()) {
+          rememberUnseenRun(target, unseen);
+
+          return;
+        }
+
+        setIsWaitingForPreviousRun(false);
+
+        if (hasFailed) {
+          unseen = undefined;
+        }
+      }
 
       if (unseen != null) {
         clearParkedPayload();
@@ -694,6 +757,8 @@ export const useSwapSubmit = ({
 
         run.onCancel(() => handle.cancel());
 
+        let approvalHash: string | undefined;
+
         // Never unsubscribed: what a cancelled run already sent must still be recorded.
         handle.events$.subscribe(event => {
           const outcome = resolveSwapFlowOutcome(event);
@@ -702,8 +767,26 @@ export const useSwapSubmit = ({
             dispatchSwap(event);
           }
 
-          // Core starts the swap leg only once the approval has landed.
-          if (event.type === 'failed' && event.leg === 'swap') {
+          const hasSwapLegEnded =
+            (event.type === 'failed' || event.type === 'cancelled') &&
+            event.leg === 'swap';
+
+          // Core starts the swap leg only once this run's approval has landed.
+          if (event.type === 'approval:sent') {
+            approvalHash = event.hash;
+          } else if (
+            approvalHash != null &&
+            (event.type === 'approval:confirmed' || hasSwapLegEnded)
+          ) {
+            forgetSettledApproval(approvalHash);
+          }
+
+          // Signed and unanswered, so the swap may be out and spending the allowance.
+          if (
+            hasSwapLegEnded &&
+            run.isAwaitingBroadcast() &&
+            !(event.type === 'failed' && isNodeRejection(event.error))
+          ) {
             forgetSentApproval(target);
           }
 

@@ -27,7 +27,7 @@ export interface ISentApproval {
 
 /** How a swap or wrap the user left ended, as far as no page has told them. */
 export type UnseenRunOutcome =
-  { kind: 'sent'; hash: string } | { kind: 'unknown' };
+  { kind: 'sent'; hash: string; isDeploy: boolean } | { kind: 'unknown' };
 
 export interface ISwapRun {
   readonly target: ISwapRunTarget;
@@ -53,7 +53,8 @@ export interface ISwapRun {
 // Module scope outlives the swap page and dies with the popup document, as the runs do.
 // Oldest first.
 let openRuns: ISwapRun[] = [];
-// At most one per allowance: a later approval replaces the earlier one on chain.
+// One approval per allowance, the one sent last: it replaces the earlier one on chain. Each
+// swap that approval covers has an entry.
 let sentApprovals: { target: ISwapRunTarget; approval: ISentApproval }[] = [];
 let unseenRuns: { target: ISwapRunTarget; outcome: UnseenRunOutcome }[] = [];
 
@@ -177,12 +178,27 @@ const coversAmount = (approved: ISwapRunTarget, next: ISwapRunTarget) =>
   BigInt(requiredAmount(next)) <=
   BigInt(calculateApprovalAmount(requiredAmount(approved)));
 
+/** Swaps the new approval also covers wait for it from now on; the others need their own. */
 export const rememberSentApproval = (
   target: ISwapRunTarget,
   approval: ISentApproval
 ): void => {
-  forgetSentApproval(target);
-  sentApprovals.push({ target, approval });
+  const others = sentApprovals.filter(
+    entry => !isSameSwapRunTarget(entry.target, target)
+  );
+
+  sentApprovals = [
+    ...others
+      .filter(
+        entry =>
+          !isSameAllowance(entry.target, target) ||
+          coversAmount(target, entry.target)
+      )
+      .map(entry =>
+        isSameAllowance(entry.target, target) ? { ...entry, approval } : entry
+      ),
+    { target, approval }
+  ];
 };
 
 /** The approval a new attempt at `target` must wait for instead of paying for a second one. */
@@ -196,8 +212,9 @@ export const recallSentApproval = (
   )?.approval;
 
 /**
- * Must run whenever a swap goes out: it spends the allowance, and waiting for the same approval
- * again would send the next swap without one. Without a `target`, forgets every approval.
+ * Must run whenever a swap goes out or may have: it spends the allowance, and waiting for the
+ * same approval again would send the next swap without one. Without a `target`, forgets every
+ * approval.
  */
 export const forgetSentApproval = (target?: ISwapRunTarget): void => {
   sentApprovals =
@@ -206,7 +223,8 @@ export const forgetSentApproval = (target?: ISwapRunTarget): void => {
       : sentApprovals.filter(entry => !isSameAllowance(entry.target, target));
 };
 
-export const forgetFailedApproval = (hash: string): void => {
+/** For an approval that landed, failed or expired: the allowance check decides from then on. */
+export const forgetSettledApproval = (hash: string): void => {
   sentApprovals = sentApprovals.filter(entry => entry.approval.hash !== hash);
 };
 

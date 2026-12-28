@@ -160,6 +160,26 @@ describe('isSameSwapTerms', () => {
       }
     ],
     [
+      'pay token id',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          firstToken: { ...trade.firstToken, id: 'wcspr' }
+        }
+      }
+    ],
+    [
+      'receive token id',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          secondToken: { ...trade.secondToken, id: 'cc' }
+        }
+      }
+    ],
+    [
       'pay amount',
       {
         ...terms,

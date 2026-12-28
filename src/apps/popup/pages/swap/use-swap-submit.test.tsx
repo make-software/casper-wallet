@@ -273,6 +273,18 @@ describe('useSwapSubmit approval carry-over', () => {
     });
   });
 
+  it('re-parks a carried approval as the kind of hash it was sent as', async () => {
+    mockAccountSupports
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([CasperWalletSupports.signTransactionV1]);
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+
+    await press(first);
+    await press(second);
+
+    expect(lastParked().pendingApproval).toEqual(pendingApproval);
+  });
+
   it('hands a parked approval to the next run of the same trade', async () => {
     const [first, second] = renderHookForReviews(firstReview, requotedReview);
 
