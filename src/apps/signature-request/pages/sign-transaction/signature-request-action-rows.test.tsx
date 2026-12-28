@@ -83,7 +83,20 @@ jest.mock(
 );
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/nft-actions-rows',
-  () => ({ NftActionsRows: () => <p>NFT history card</p> })
+  () => ({
+    NftActionsRows: ({
+      entryPoint,
+      title
+    }: {
+      entryPoint: string;
+      title: string;
+    }) => (
+      <>
+        <h2>{title}</h2>
+        <p data-entry-point={entryPoint}>NFT history card</p>
+      </>
+    )
+  })
 );
 jest.mock('./associated-keys-action-rows', () => ({
   AssociatedKeysActionRows: () => null
@@ -138,6 +151,16 @@ describe('SignatureRequestAction NFT', () => {
     expect(positions).not.toContain(-1);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
+
+  it.each(['Transfer_From', 'APPROVE', 'Safe_Transfer_From'])(
+    'gives %s the rows of its lower-case name under its own title',
+    entryPoint => {
+      const html = render({ entryPoint });
+
+      expect(html).toContain(`data-entry-point="${entryPoint.toLowerCase()}"`);
+      expect(html).toContain(`<h2>${entryPoint}</h2>`);
+    }
+  );
 
   it('has no owner row without an owner', () => {
     expect(render({ ownerKey: null, ownerKeyType: null })).not.toContain(

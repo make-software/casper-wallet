@@ -244,7 +244,8 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
             callerAccountInfo={signatureRequest.signingAccountInfo}
             title={title}
             {...action}
-            entryPoint={action.entryPoint as NFTEntryPointType}
+            // Core reads the parties and the token whatever the case, and drops them from `args`.
+            entryPoint={action.entryPoint.toLowerCase() as NFTEntryPointType}
             contractPackageHash={action.contractPackageHash ?? ''}
             contractHash={action.contractHash ?? ''}
             contractLink={action.contractLink}
