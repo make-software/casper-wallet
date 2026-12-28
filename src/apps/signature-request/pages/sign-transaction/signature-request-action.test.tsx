@@ -46,6 +46,9 @@ jest.mock(
   '@popup/pages/deploy-details/components/action-rows/nft-actions-rows',
   () => ({ NftActionsRows: () => null })
 );
+jest.mock('@popup/pages/swap/components/swap-banner', () => ({
+  SwapBanner: ({ title }: { title: string }) => <aside>{title}</aside>
+}));
 jest.mock('./clamped-text', () => ({
   ClampedText: ({ text }: { text: string }) => <mark>{text}</mark>
 }));
@@ -117,6 +120,24 @@ describe('SignatureRequestAction CSPR.market offer', () => {
   it('never prints an unreadable amount', () => {
     expect(render('N/A')).not.toContain('N/A');
   });
+
+  it.each([
+    ['list_token', 'N/A'],
+    ['list_token', '1'],
+    ['make_offer', 'N/A'],
+    ['make_offer', '1,500'],
+    ['buy_now', '1']
+  ])('says the price of %s with amount %s is not shown', (name, amount) => {
+    expect(render(amount, name)).toContain('<aside>Price not shown</aside>');
+  });
+
+  it.each([
+    ['make_offer', '1'],
+    ['delist_token', 'N/A'],
+    ['cancel_offer', 'N/A']
+  ])('has no price notice for %s with amount %s', (name, amount) => {
+    expect(render(amount, name)).not.toContain('Price not shown');
+  });
 });
 
 describe('SignatureRequestAction title', () => {
@@ -136,6 +157,13 @@ describe('SignatureRequestAction title', () => {
   it('shows the invisible characters of an entry point it has no name for', () => {
     expect(titleOf('transfer\u200B')).toContain('<h2>transfer\\u200B</h2>');
   });
+
+  it.each(['toString', 'constructor', '__proto__'])(
+    'shows the entry point %s by its own name',
+    entryPoint => {
+      expect(titleOf(entryPoint)).toContain(`<h2>${entryPoint}</h2>`);
+    }
+  );
 
   it('keeps the name it has for a known entry point', () => {
     expect(titleOf('transfer')).toContain(

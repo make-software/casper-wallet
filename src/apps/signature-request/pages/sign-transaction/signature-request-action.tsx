@@ -15,6 +15,7 @@ import {
   isTxSignatureRequestWasmProxyAction
 } from 'casper-wallet-core';
 import React, { PropsWithChildren } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 
 import { DeployActionEntryPointNameMap } from '@src/constants';
@@ -23,8 +24,12 @@ import { AuctionActionRows } from '@popup/pages/deploy-details/components/action
 import { CsprMarketActionRows } from '@popup/pages/deploy-details/components/action-rows/cspr-market-action-rows';
 import { NativeTransferActionRows } from '@popup/pages/deploy-details/components/action-rows/native-transfer-action-rows';
 import { NftActionsRows } from '@popup/pages/deploy-details/components/action-rows/nft-actions-rows';
+import { SwapBanner } from '@popup/pages/swap/components/swap-banner';
 
-import { shouldShowActionAmount } from '@signature-request/pages/sign-transaction/action-amount';
+import {
+  isMarketPriceHidden,
+  shouldShowActionAmount
+} from '@signature-request/pages/sign-transaction/action-amount';
 import { AssociatedKeysActionRows } from '@signature-request/pages/sign-transaction/associated-keys-action-rows';
 import { getAssociatedKeysTitle } from '@signature-request/pages/sign-transaction/associated-keys-view';
 import {
@@ -39,7 +44,10 @@ import {
 } from '@signature-request/pages/sign-transaction/cep18-signature-action-rows';
 import { ClampedText } from '@signature-request/pages/sign-transaction/clamped-text';
 import { KeyIdentity } from '@signature-request/pages/sign-transaction/key-identity';
-import { getNftOwnerParty } from '@signature-request/pages/sign-transaction/signature-party';
+import {
+  getNftOwnerParty,
+  isNftSentBySigner
+} from '@signature-request/pages/sign-transaction/signature-party';
 import { SignatureRequestArgs } from '@signature-request/pages/sign-transaction/signature-request-args';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 import { showInvisibleCharacters } from '@signature-request/pages/sign-transaction/visible-text';
@@ -104,8 +112,12 @@ const ReservationRows = ({
 };
 
 const getEntryPointTitle = (entryPoint: string) =>
-  DeployActionEntryPointNameMap[entryPoint] ??
-  showInvisibleCharacters(entryPoint);
+  Object.prototype.hasOwnProperty.call(
+    DeployActionEntryPointNameMap,
+    entryPoint
+  )
+    ? DeployActionEntryPointNameMap[entryPoint]
+    : showInvisibleCharacters(entryPoint);
 
 const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
   const action = signatureRequest.action;
@@ -134,6 +146,7 @@ const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
 export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   signatureRequest
 }) => {
+  const { t } = useTranslation();
   const title = getActionTitle(signatureRequest);
   const action = signatureRequest.action;
 
@@ -208,20 +221,36 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
 
   if (isTxSignatureRequestCasperMarketAction(action)) {
     return (
-      <Container>
-        <CsprMarketActionRows
-          title={title}
-          {...action}
-          entryPoint={action.entryPoint as CSPRMarketEntryPointType}
-          contractPackageHash={
-            action.contractPackageHash ?? action.contractHash ?? ''
-          }
-          contractHash={action.contractHash ?? ''}
-          contractLink={action.contractLink}
-          collectionName={action.collectionName}
-          renderTitle={text => <ClampedText type="bodySemiBold" text={text} />}
-        />
-      </Container>
+      <>
+        {isMarketPriceHidden(action) && (
+          <div style={{ marginTop: '16px' }}>
+            <SwapBanner
+              variant="warning"
+              icon="assets/icons/info.svg"
+              title={t('Price not shown')}
+              body={t(
+                'Casper Wallet can’t show the price in this request. Check it in the raw data below before you sign.'
+              )}
+            />
+          </div>
+        )}
+        <Container>
+          <CsprMarketActionRows
+            title={title}
+            {...action}
+            entryPoint={action.entryPoint as CSPRMarketEntryPointType}
+            contractPackageHash={
+              action.contractPackageHash ?? action.contractHash ?? ''
+            }
+            contractHash={action.contractHash ?? ''}
+            contractLink={action.contractLink}
+            collectionName={action.collectionName}
+            renderTitle={text => (
+              <ClampedText type="bodySemiBold" text={text} />
+            )}
+          />
+        </Container>
+      </>
     );
   }
 
@@ -234,14 +263,20 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
   }
 
   if (isTxSignatureRequestNftAction(action)) {
-    const owner = getNftOwnerParty(action);
+    const isSentBySigner = isNftSentBySigner(
+      action,
+      signatureRequest.signingKey
+    );
+    const owner = isSentBySigner ? null : getNftOwnerParty(action);
 
     return (
       <Container>
         <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
           <NftActionsRows
-            callerPublicKey={signatureRequest.signingKey}
-            callerAccountInfo={signatureRequest.signingAccountInfo}
+            callerPublicKey={owner?.key ?? signatureRequest.signingKey}
+            callerAccountInfo={
+              owner ? owner.accountInfo : signatureRequest.signingAccountInfo
+            }
             title={title}
             {...action}
             // Core reads the parties and the token whatever the case, and drops them from `args`.

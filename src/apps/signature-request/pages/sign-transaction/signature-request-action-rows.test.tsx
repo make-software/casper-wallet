@@ -86,18 +86,24 @@ jest.mock(
   () => ({
     NftActionsRows: ({
       entryPoint,
-      title
+      title,
+      callerPublicKey
     }: {
       entryPoint: string;
       title: string;
+      callerPublicKey: string;
     }) => (
       <>
         <h2>{title}</h2>
+        <p>{`from ${callerPublicKey}`}</p>
         <p data-entry-point={entryPoint}>NFT history card</p>
       </>
     )
   })
 );
+jest.mock('@popup/pages/swap/components/swap-banner', () => ({
+  SwapBanner: () => null
+}));
 jest.mock('./associated-keys-action-rows', () => ({
   AssociatedKeysActionRows: () => null
 }));
@@ -106,6 +112,8 @@ jest.mock('./unknown-contract-action-rows', () => ({
 }));
 
 const B = 'bb'.repeat(32);
+
+const SIGNING_KEY = `01${'22'.repeat(32)}`;
 
 const render = (overrides: Partial<ITxSignatureRequestNFTAction> = {}) => {
   const action: ITxSignatureRequestNFTAction = {
@@ -135,7 +143,9 @@ const render = (overrides: Partial<ITxSignatureRequestNFTAction> = {}) => {
   return renderToStaticMarkup(
     <ThemeProvider theme={lightTheme}>
       <SignatureRequestAction
-        signatureRequest={{ action } as ITxSignatureRequest}
+        signatureRequest={
+          { action, signingKey: SIGNING_KEY } as ITxSignatureRequest
+        }
       />
     </ThemeProvider>
   );
@@ -163,9 +173,33 @@ describe('SignatureRequestAction NFT', () => {
   );
 
   it('has no owner row without an owner', () => {
-    expect(render({ ownerKey: null, ownerKeyType: null })).not.toContain(
-      'owned by'
-    );
+    const html = render({ ownerKey: null, ownerKeyType: null });
+
+    expect(html).not.toContain('owned by');
+    expect(html).toContain(`>from ${SIGNING_KEY}<`);
+  });
+
+  it('names the owner as the sender when another account signs', () => {
+    const html = render();
+
+    expect(html).toContain(`>from ${B}<`);
+    expect(html).not.toContain(SIGNING_KEY);
+  });
+
+  it('names the signing account once when it is the owner', () => {
+    const html = render({ ownerKey: getAccountHashFromPublicKey(SIGNING_KEY) });
+
+    expect(html).toContain(`>from ${SIGNING_KEY}<`);
+    expect(html).not.toContain('owned by');
+  });
+
+  it('keeps the owner row of a burn, which has no sender row', () => {
+    expect(
+      render({
+        entryPoint: 'burn',
+        ownerKey: getAccountHashFromPublicKey(SIGNING_KEY)
+      })
+    ).toContain('owned by');
   });
 
   describe('with an owner whose bytes match a saved account and contact', () => {
