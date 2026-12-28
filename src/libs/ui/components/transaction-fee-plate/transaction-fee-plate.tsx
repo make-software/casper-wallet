@@ -3,15 +3,13 @@ import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 
-import { TRANSFER_COST_MOTES } from '@src/constants';
-
 import {
   AlignedSpaceBetweenFlexRow,
   RightAlignedFlexColumn
 } from '@libs/layout';
 import { useFetchWalletBalance } from '@libs/services/balance-service';
 import { Tile, Typography } from '@libs/ui/components';
-import { formatFiatAmount, motesToCSPR } from '@libs/ui/utils';
+import { formatFiatAmount } from '@libs/ui/utils';
 
 const TransactionFeeContainer = styled(AlignedSpaceBetweenFlexRow)`
   padding: 10px 16px;
@@ -42,11 +40,7 @@ export const TransactionFeePlate = ({
             CSPR
           </Typography>
           <Typography type="listSubtext">
-            {formatFiatAmount(
-              motesToCSPR(TRANSFER_COST_MOTES) || '0',
-              currencyRate?.rate || null,
-              3
-            )}
+            {formatFiatAmount(paymentAmount, currencyRate?.rate || null, 3)}
           </Typography>
         </RightAlignedFlexColumn>
       </TransactionFeeContainer>
