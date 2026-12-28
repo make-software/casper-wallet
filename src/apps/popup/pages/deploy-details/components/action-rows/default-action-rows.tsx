@@ -16,6 +16,8 @@ interface DefaultActionRowsProps {
   iconUrl?: string;
   contractPackageHash: string;
   contractLink?: Maybe<string>;
+  /** Breaks a long title instead of letting it widen the card, for a title being signed. */
+  wrapTitle?: boolean;
 }
 
 export const DefaultActionRows = ({
@@ -24,10 +26,11 @@ export const DefaultActionRows = ({
   additionalInfo,
   iconUrl,
   contractPackageHash,
-  contractLink
+  contractLink,
+  wrapTitle
 }: DefaultActionRowsProps) => {
   return (
-    <SimpleContainer title={title}>
+    <SimpleContainer title={title} wrapTitle={wrapTitle}>
       <ContractInfoRow
         contractPackageHash={contractPackageHash}
         contractName={contractName || formatAddress(contractPackageHash)}

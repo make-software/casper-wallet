@@ -44,7 +44,7 @@ interface UnknownContractActionRowsProps {
     | ITxSignatureRequestWasmAction;
   /** Replaces the default drawing of an argument value; null keeps the default. */
   renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
-  /** Never collapses the card, shows the contract in full and wraps long text. */
+  /** Never collapses the arguments, shows the contract in full and wraps long text. */
   showInFull?: boolean;
   /** Changes the order of the arguments; the transaction's order is the default. */
   orderArgs?: (args: ArgEntry[]) => ArgEntry[];
@@ -163,15 +163,7 @@ export const UnknownContractActionRows = ({
           </Trans>
         </Typography>
       )}
-      <div
-        ref={contentRef}
-        style={{
-          maxHeight: inFull || expanded ? undefined : `${collapsedHeight}px`,
-          overflow: 'hidden',
-          transition: 'max-height 0.3s ease',
-          wordBreak: inFull ? 'break-word' : undefined
-        }}
-      >
+      <div style={{ wordBreak: inFull ? 'break-word' : undefined }}>
         {action.type === 'WASM_PROXY' && (
           <AlignedFlexRow gap={SpacingSize.Small}>
             <Typography type="bodySemiBold" color="contentPrimary">
@@ -269,25 +261,39 @@ export const UnknownContractActionRows = ({
                 </Typography>
               </AlignedFlexRowContainer>
             )}
-          <SignatureRequestArgs
-            args={action.args}
-            renderCustomValue={
-              renderCustomValue ??
-              (isUnsummarizedBurn ? renderUrefInFull : undefined)
-            }
-            orderArgs={
-              orderArgs ?? (isUnsummarizedBurn ? putBurnArgsFirst : undefined)
-            }
-          />
-          {isTxSignatureRequestWasmProxyAction(action) &&
-            Object.keys(action.proxyArgs).length > 0 && (
-              <>
-                <Typography type="captionRegular" color="contentSecondary">
-                  <Trans t={t}>Arguments to the proxy</Trans>
-                </Typography>
-                <SignatureRequestArgs args={action.proxyArgs} />
-              </>
-            )}
+          <div
+            ref={contentRef}
+            style={{
+              width: '100%',
+              maxHeight:
+                inFull || expanded ? undefined : `${collapsedHeight}px`,
+              overflow: 'hidden',
+              transition: 'max-height 0.3s ease'
+            }}
+          >
+            <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+              <SignatureRequestArgs
+                args={action.args}
+                renderCustomValue={
+                  renderCustomValue ??
+                  (isUnsummarizedBurn ? renderUrefInFull : undefined)
+                }
+                orderArgs={
+                  orderArgs ??
+                  (isUnsummarizedBurn ? putBurnArgsFirst : undefined)
+                }
+              />
+              {isTxSignatureRequestWasmProxyAction(action) &&
+                Object.keys(action.proxyArgs).length > 0 && (
+                  <>
+                    <Typography type="captionRegular" color="contentSecondary">
+                      <Trans t={t}>Arguments to the proxy</Trans>
+                    </Typography>
+                    <SignatureRequestArgs args={action.proxyArgs} />
+                  </>
+                )}
+            </LeftAlignedFlexColumn>
+          </div>
         </SimpleContainer>
       </div>
 

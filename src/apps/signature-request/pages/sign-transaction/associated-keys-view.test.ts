@@ -127,6 +127,14 @@ describe('getAssociatedKeysTitle', () => {
     ).toBe('add_associated_key');
   });
 
+  it('shows the invisible characters of an entry point', () => {
+    expect(
+      getAssociatedKeysTitle(
+        action({ entryPoint: 'set_associated_keys\u200B' })
+      )
+    ).toBe('set_associated_keys\\u200B');
+  });
+
   it('falls back to a generic title without an entry point', () => {
     expect(getAssociatedKeysTitle(action({ entryPoint: '' }))).toBe(
       'Update account'

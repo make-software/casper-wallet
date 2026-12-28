@@ -9,6 +9,8 @@ import { getAccountHashFromPublicKey } from 'casper-wallet-core/src/utils/casper
 
 import { isEqualCaseInsensitive } from '@src/utils';
 
+import { showInvisibleCharacters } from '@signature-request/pages/sign-transaction/visible-text';
+
 export const ASSOCIATED_KEYS_WARNING =
   'This request changes which keys control your account. Sign it only if you started it yourself.';
 
@@ -51,7 +53,7 @@ export function getAssociatedKeysTitle(
     return 'Update account keys';
   }
 
-  return action.entryPoint || 'Update account';
+  return showInvisibleCharacters(action.entryPoint) || 'Update account';
 }
 
 /** Whether a saved public key or account hash belongs to the account `accountHash`. */

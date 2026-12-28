@@ -1,4 +1,5 @@
 import type {
+  ITxSignatureRequestArg,
   ITxSignatureRequestUnknownContractAction,
   ITxSignatureRequestWasmAction,
   ITxSignatureRequestWasmProxyAction
@@ -66,6 +67,28 @@ describe('SignatureRequestArgs', () => {
   it('renders nothing without arguments', () => {
     expect(render(<SignatureRequestArgs args={{}} />)).toBe('');
   });
+
+  it.each(['singleInner', 'resultOk', 'resultErr'])(
+    'does not indent again for a %s value',
+    type => {
+      const inner = Array.from({ length: 40 }).reduce<unknown>(
+        value => ({ type, value: [value] }),
+        { type: 'string', value: 'deep-text' }
+      );
+      const markup = render(
+        <SignatureRequestArgs
+          args={
+            {
+              memo: { type: 'list', value: [inner] }
+            } as unknown as Record<string, ITxSignatureRequestArg>
+          }
+        />
+      );
+
+      expect(markup).toContain('deep-text');
+      expect(markup.match(/margin-left:16px/g)).toHaveLength(1);
+    }
+  );
 });
 
 describe('UnknownContractActionRows spending limit', () => {
@@ -278,6 +301,35 @@ describe('UnknownContractActionRows burn and named key', () => {
   it('asks for a long title to be broken', () => {
     expect(renderCard({})).toContain('<h2 data-wraps="true">Burn</h2>');
   });
+
+  it.each([
+    ['unbroken', 'e'.repeat(166)],
+    ['spaced', 'entry point '.repeat(14)]
+  ])(
+    'keeps a long %s title and the contract rows out of the collapsing area',
+    (_, title) => {
+      const markup = render(
+        <UnknownContractActionRows
+          title={title}
+          action={unknownAction({
+            contractHash: 'cd'.repeat(32),
+            namedKey: 'my_vault',
+            args: { memo: { type: 'string', value: 'dapp-text' } }
+          } as unknown as Partial<ITxSignatureRequestUnknownContractAction>)}
+        />
+      );
+      const collapsible = markup.indexOf('max-height:116px');
+
+      expect(collapsible).toBeGreaterThan(-1);
+
+      for (const text of [title, '>with<', 'Named key', 'my_vault']) {
+        expect(markup.indexOf(text)).toBeGreaterThan(-1);
+        expect(markup.indexOf(text)).toBeLessThan(collapsible);
+      }
+
+      expect(markup.indexOf('dapp-text')).toBeGreaterThan(collapsible);
+    }
+  );
 
   it('shows the invisible characters of the named key', () => {
     const markup = renderCard({ namedKey: 'my_vault\u200B' });

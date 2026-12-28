@@ -59,7 +59,11 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
   const theme = useTheme();
 
   const renderArg = useCallback(
-    ([key, value]: ArgEntry, level: number): JSX.Element | null => {
+    (
+      [key, value]: ArgEntry,
+      level: number,
+      isWrapped = false
+    ): JSX.Element | null => {
       const renderValue = () => {
         const customValue = renderCustomValue?.(value);
 
@@ -207,19 +211,19 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
               return null;
             }
 
-            return renderArg([key, value.value[0]], level);
+            return renderArg([key, value.value[0]], level, true);
           case 'resultOk':
             if (!Array.isArray(value.value)) {
               return null;
             }
 
-            return renderArg([key + ' (success)', value.value[0]], level);
+            return renderArg([key + ' (success)', value.value[0]], level, true);
           case 'resultErr':
             if (!Array.isArray(value.value)) {
               return null;
             }
 
-            return renderArg([key + ' (failure)', value.value[0]], level);
+            return renderArg([key + ' (failure)', value.value[0]], level, true);
           case 'tuple':
             if (!Array.isArray(value.value)) {
               return null;
@@ -238,7 +242,8 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
         }
       };
 
-      const isIndented = level > 0 && level <= maxIndentedLevel;
+      // An Option or Result is indented once, by the column around it.
+      const isIndented = !isWrapped && level > 0 && level <= maxIndentedLevel;
 
       return (
         <LeftAlignedFlexColumn

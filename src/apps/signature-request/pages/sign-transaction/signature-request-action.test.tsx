@@ -28,7 +28,15 @@ jest.mock('@libs/ui/components/account-info-row/account-info-row', () => ({
 }));
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/default-action-rows',
-  () => ({ DefaultActionRows: () => null })
+  () => ({
+    DefaultActionRows: ({
+      title,
+      wrapTitle
+    }: {
+      title: string;
+      wrapTitle?: boolean;
+    }) => <h2 data-wraps={Boolean(wrapTitle)}>{title}</h2>
+  })
 );
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/native-transfer-action-rows',
@@ -57,10 +65,10 @@ jest.mock('@libs/ui/components', () =>
   jest.requireActual('@libs/ui/components/tile/tile')
 );
 
-const render = (amount: string) => {
+const render = (amount: string, entryPoint = 'accept_offer') => {
   const action: ITxSignatureRequestCasperMarketAction = {
     type: 'CSPR_MARKET',
-    entryPoint: 'accept_offer',
+    entryPoint,
     isAmountUnknown: amount === 'N/A',
     amount,
     decimalAmount: amount,
@@ -93,6 +101,14 @@ const render = (amount: string) => {
 describe('SignatureRequestAction CSPR.market offer', () => {
   it('shows a known amount', () => {
     expect(render('1')).toContain('1 CSPR');
+  });
+
+  it('asks for the title of an entry point it does not list to be broken', () => {
+    const entryPoint = 'e'.repeat(102);
+
+    expect(render('1', entryPoint)).toContain(
+      `<h2 data-wraps="true">${entryPoint}</h2>`
+    );
   });
 
   it('never prints an unreadable amount', () => {

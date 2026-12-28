@@ -218,6 +218,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
           contractHash={action.contractHash ?? ''}
           contractLink={action.contractLink}
           collectionName={action.collectionName}
+          wrapTitle
         />
       </Container>
     );
