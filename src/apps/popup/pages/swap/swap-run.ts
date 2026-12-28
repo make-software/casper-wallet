@@ -45,6 +45,8 @@ export interface ISwapRun {
   markSigned: () => void;
   /** The node took the signed transaction. */
   markBroadcast: () => void;
+  /** The node refused the signed transaction, so it is not on its way. */
+  markRefused: () => void;
   isAwaitingBroadcast: () => boolean;
   /** Stays true once any leg was signed. */
   hasSigned: () => boolean;
@@ -54,8 +56,12 @@ export interface ISwapRun {
 // Oldest first.
 let openRuns: ISwapRun[] = [];
 // One approval per allowance, the one sent last: it replaces the earlier one on chain. Each
-// swap that approval covers has an entry.
-let sentApprovals: { target: ISwapRunTarget; approval: ISentApproval }[] = [];
+// swap that approval covers has an entry, with the amount the approval grants.
+let sentApprovals: {
+  target: ISwapRunTarget;
+  approval: ISentApproval;
+  approvedAmount: string;
+}[] = [];
 let unseenRuns: { target: ISwapRunTarget; outcome: UnseenRunOutcome }[] = [];
 
 export const isSameSwapRunTarget = (
@@ -149,6 +155,9 @@ export const openSwapRun = (
     markBroadcast: () => {
       isAwaitingBroadcast = false;
     },
+    markRefused: () => {
+      isAwaitingBroadcast = false;
+    },
     isAwaitingBroadcast: () => isAwaitingBroadcast,
     hasSigned: () => hasSigned
   };
@@ -174,15 +183,15 @@ const requiredAmount = ({ trade }: ISwapRunTarget): string =>
       )
     : '0';
 
-const coversAmount = (approved: ISwapRunTarget, next: ISwapRunTarget) =>
-  BigInt(requiredAmount(next)) <=
-  BigInt(calculateApprovalAmount(requiredAmount(approved)));
+const coversAmount = (approvedAmount: string, next: ISwapRunTarget) =>
+  BigInt(requiredAmount(next)) <= BigInt(approvedAmount);
 
 /** Swaps the new approval also covers wait for it from now on; the others need their own. */
 export const rememberSentApproval = (
   target: ISwapRunTarget,
   approval: ISentApproval
 ): void => {
+  const approvedAmount = calculateApprovalAmount(requiredAmount(target));
   const others = sentApprovals.filter(
     entry => !isSameSwapRunTarget(entry.target, target)
   );
@@ -192,12 +201,14 @@ export const rememberSentApproval = (
       .filter(
         entry =>
           !isSameAllowance(entry.target, target) ||
-          coversAmount(target, entry.target)
+          coversAmount(approvedAmount, entry.target)
       )
       .map(entry =>
-        isSameAllowance(entry.target, target) ? { ...entry, approval } : entry
+        isSameAllowance(entry.target, target)
+          ? { ...entry, approval, approvedAmount }
+          : entry
       ),
-    { target, approval }
+    { target, approval, approvedAmount }
   ];
 };
 
@@ -208,7 +219,7 @@ export const recallSentApproval = (
   sentApprovals.find(
     entry =>
       isSameSwapRunTarget(entry.target, target) &&
-      coversAmount(entry.target, target)
+      coversAmount(entry.approvedAmount, target)
   )?.approval;
 
 /**
@@ -223,7 +234,10 @@ export const forgetSentApproval = (target?: ISwapRunTarget): void => {
       : sentApprovals.filter(entry => !isSameAllowance(entry.target, target));
 };
 
-/** For an approval that landed, failed or expired: the allowance check decides from then on. */
+/**
+ * For an approval that failed or expired, or whose own swap failed: the allowance check
+ * decides from then on.
+ */
 export const forgetSettledApproval = (hash: string): void => {
   sentApprovals = sentApprovals.filter(entry => entry.approval.hash !== hash);
 };

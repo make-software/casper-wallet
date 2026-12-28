@@ -555,13 +555,14 @@ describe.each([
   });
 
   it('keeps a landing approval when a signature is declined on the device', async () => {
-    await leaveWhileApproving();
+    await leaveWhileApproving(swapReview('200'));
+    mockCheckApprovalRequired.mockResolvedValueOnce(false);
     mockSign.mockRejectedValueOnce(
       new LedgerError({ status: LedgerEventStatus.SignatureCanceled })
     );
-    await mountPage(wrapReview).submit();
+    await mountPage(swapReview('100')).submit();
 
-    await mountPage(swapReview()).submit();
+    await mountPage(swapReview('200')).submit();
 
     expect(sent()).toEqual(['approval', 'swap']);
   });
@@ -743,6 +744,100 @@ describe.each([
     await mountPage(swapReview('100')).submit();
 
     expect(sent()).toEqual(['approval', 'approval', 'swap']);
+  });
+
+  it('pays for its own approval when a smaller one of the same token was sent since', async () => {
+    mockWaitForTransaction
+      .mockReset()
+      .mockImplementationOnce(waitUntilAborted)
+      .mockImplementationOnce(waitUntilAborted)
+      .mockResolvedValue({ status: 'success' });
+    await leaveWhileApproving(swapReview('200'));
+    await leaveWhileApproving(swapReview('100'));
+
+    await mountPage(swapReview('200')).submit();
+
+    expect(sent()).toEqual(['approval', 'approval', 'approval', 'swap']);
+  });
+
+  it('approves again when a requote outgrows the smaller approval the swap was moved to', async () => {
+    mockWaitForTransaction
+      .mockReset()
+      .mockImplementationOnce(waitUntilAborted)
+      .mockImplementationOnce(waitUntilAborted)
+      .mockResolvedValue({ status: 'success' });
+    await leaveWhileApproving(exactOut('100'));
+    await leaveWhileApproving(swapReview('90'));
+
+    await mountPage(exactOut('115')).submit();
+
+    expect(sent()).toEqual(['approval', 'approval', 'approval', 'swap']);
+  });
+
+  it.each([
+    ['staying on the page', false],
+    ['after leaving', true]
+  ])(
+    'keeps a landing approval when the node refuses a smaller swap %s',
+    async (_, isLeaving) => {
+      await leaveWhileApproving(swapReview('200'));
+      mockCheckApprovalRequired.mockResolvedValueOnce(false);
+      const broadcast = deferred<string>();
+      mockSend.mockReturnValueOnce(broadcast.promise);
+      const page = mountPage(swapReview('100'));
+      const run = page.submit();
+      await settleAll();
+
+      if (isLeaving) {
+        page.leave();
+      }
+
+      broadcast.reject(
+        Object.assign(new Error('invalid transaction'), { code: -32016 })
+      );
+      await run;
+      await settleAll();
+
+      await mountPage(swapReview('200')).submit();
+
+      expect(sent()).toEqual(['approval', 'swap', 'swap']);
+    }
+  );
+
+  it('keeps a landed approval when the swap is declined on the device', async () => {
+    mockWaitForTransaction.mockReset().mockResolvedValue({ status: 'success' });
+    mockSign
+      .mockImplementationOnce(async tx => tx)
+      .mockRejectedValueOnce(
+        new LedgerError({ status: LedgerEventStatus.SignatureCanceled })
+      );
+    await mountPage(swapReview()).submit();
+    expect(sent()).toEqual(['approval']);
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval', 'swap']);
+  });
+
+  it('keeps a landed approval when the page is left before the swap is signed', async () => {
+    mockWaitForTransaction.mockReset().mockResolvedValue({ status: 'success' });
+    const signature = deferred<unknown>();
+    mockSign
+      .mockImplementationOnce(async tx => tx)
+      .mockReturnValueOnce(signature.promise);
+    const page = mountPage(swapReview());
+    void page.submit();
+    await settleAll();
+    expect(sent()).toEqual(['approval']);
+    expect(mockSign).toHaveBeenCalledTimes(2);
+
+    page.leave();
+    signature.resolve('signed');
+    await settleAll();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval', 'swap']);
   });
 
   it('approves again after a swap that may have spent the allowance', async () => {

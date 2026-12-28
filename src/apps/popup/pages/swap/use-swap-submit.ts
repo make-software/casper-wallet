@@ -704,7 +704,9 @@ export const useSwapSubmit = ({
             return isLedgerSignatureCancelled(error);
           }
 
-          if (run.isAwaitingBroadcast() && !isNodeRejection(error)) {
+          if (isNodeRejection(error)) {
+            run.markRefused();
+          } else if (run.isAwaitingBroadcast()) {
             rememberUnseenRun(target, { kind: 'unknown' });
           }
 
@@ -771,12 +773,14 @@ export const useSwapSubmit = ({
             (event.type === 'failed' || event.type === 'cancelled') &&
             event.leg === 'swap';
 
-          // Core starts the swap leg only once this run's approval has landed.
+          // A declined or abandoned swap leg keeps the approval: only the allowance check, which
+          // reads "required" when it cannot answer, would stand in for it.
           if (event.type === 'approval:sent') {
             approvalHash = event.hash;
           } else if (
             approvalHash != null &&
-            (event.type === 'approval:confirmed' || hasSwapLegEnded)
+            event.type === 'failed' &&
+            event.leg === 'swap'
           ) {
             forgetSettledApproval(approvalHash);
           }
