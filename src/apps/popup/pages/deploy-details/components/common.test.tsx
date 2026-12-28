@@ -4,7 +4,7 @@ import { ServerStyleSheet, ThemeProvider } from 'styled-components';
 
 import { lightTheme } from '@libs/ui/theme-config';
 
-import { AmountRow } from './common';
+import { AmountRow, SimpleContainer } from './common';
 
 jest.mock('react-i18next', () => ({
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -72,5 +72,30 @@ describe('AmountRow', () => {
     expect(styles).toContain('word-break:break-all');
     expect(styles).not.toContain('text-overflow');
     expect(styles).not.toContain('white-space:nowrap');
+  });
+});
+
+describe('SimpleContainer', () => {
+  const title = 't'.repeat(100);
+
+  const render = (wrapTitle?: boolean) =>
+    renderToStaticMarkup(
+      <ThemeProvider theme={lightTheme}>
+        <SimpleContainer title={title} wrapTitle={wrapTitle}>
+          {null}
+        </SimpleContainer>
+      </ThemeProvider>
+    );
+
+  it('leaves a long title unbroken by default', () => {
+    expect(render()).not.toContain('overflow-wrap');
+  });
+
+  it('breaks a long title when asked to', () => {
+    expect(render(true)).toMatch(
+      new RegExp(
+        `<span[^>]*style="overflow-wrap:anywhere"[^>]*>${title}</span>`
+      )
+    );
   });
 });

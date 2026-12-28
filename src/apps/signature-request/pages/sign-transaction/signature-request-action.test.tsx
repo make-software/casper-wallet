@@ -6,6 +6,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeProvider } from 'styled-components';
 
+import { DeployActionEntryPointNameMap } from '@src/constants';
+
 import { lightTheme } from '@libs/ui/theme-config';
 
 import { SignatureRequestAction } from './signature-request-action';
@@ -48,7 +50,7 @@ jest.mock('./signature-request-args', () => ({
   SignatureRequestArgs: () => null
 }));
 jest.mock('./unknown-contract-action-rows', () => ({
-  UnknownContractActionRows: () => null
+  UnknownContractActionRows: ({ title }: { title: string }) => <h2>{title}</h2>
 }));
 jest.mock('@libs/layout', () => jest.requireActual('@libs/layout/containers'));
 jest.mock('@libs/ui/components', () =>
@@ -95,5 +97,30 @@ describe('SignatureRequestAction CSPR.market offer', () => {
 
   it('never prints an unreadable amount', () => {
     expect(render('N/A')).not.toContain('N/A');
+  });
+});
+
+describe('SignatureRequestAction title', () => {
+  const titleOf = (entryPoint: string) =>
+    renderToStaticMarkup(
+      <ThemeProvider theme={lightTheme}>
+        <SignatureRequestAction
+          signatureRequest={
+            {
+              action: { type: 'UNKNOWN', entryPoint, args: {} }
+            } as unknown as ITxSignatureRequest
+          }
+        />
+      </ThemeProvider>
+    );
+
+  it('shows the invisible characters of an entry point it has no name for', () => {
+    expect(titleOf('transfer\u200B')).toContain('<h2>transfer\\u200B</h2>');
+  });
+
+  it('keeps the name it has for a known entry point', () => {
+    expect(titleOf('transfer')).toContain(
+      `<h2>${DeployActionEntryPointNameMap.transfer}</h2>`
+    );
   });
 });

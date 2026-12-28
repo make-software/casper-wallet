@@ -111,7 +111,8 @@ describe('SignatureRequestArgs dApp-supplied text', () => {
       'refund \u202Eelbadnufer-non\u202C',
       'refund \\u202Eelbadnufer-non\\u202C'
     ],
-    ['amount\u200B', 'amount\\u200B']
+    ['amount\u200B', 'amount\\u200B'],
+    ['amount\u00A0', 'amount\\u00A0']
   ];
 
   it.each(invisible)(
@@ -190,6 +191,47 @@ describe('SignatureRequestArgs long names', () => {
 
     expect(markup).toMatch(
       new RegExp(`<div[^>]*style="flex-wrap:wrap"[^>]*><span[^>]*>${longName}<`)
+    );
+  });
+});
+
+describe('SignatureRequestArgs nested values', () => {
+  it('stops indenting below the sixth level', () => {
+    const deep = Array.from({ length: 10 }).reduce<ITxSignatureRequestArg>(
+      value => ({ type: 'list', value: [value] }),
+      arg('number', '1')
+    );
+
+    const markup = textOf(<SignatureRequestArgs args={{ deep }} />);
+
+    expect(markup.match(/margin-left:16px/g)).toHaveLength(6);
+  });
+});
+
+describe('SignatureRequestArgs right-to-left names', () => {
+  const name = 'עמלה';
+  const isolated = 'style="[^"]*unicode-bidi:isolate[^"]*"';
+
+  it.each(argTypes)('isolates the name of a %s argument', (type, value) => {
+    const markup = textOf(
+      <SignatureRequestArgs args={{ [name]: arg(type, value) }} />
+    );
+
+    expect(markup).toMatch(
+      new RegExp(`<span[^>]*${isolated}[^>]*>${name}</span>`)
+    );
+  });
+
+  it.each([
+    ['string', '100 CSPR'],
+    ['timestamp', '2026-01-01T00:00:00Z']
+  ])('isolates a %s value from its name', (type, value) => {
+    const markup = textOf(
+      <SignatureRequestArgs args={{ [name]: arg(type, value) }} />
+    );
+
+    expect(markup).toMatch(
+      new RegExp(`>${name}</span><span[^>]*${isolated}[^>]*>[^<]+</span>`)
     );
   });
 });

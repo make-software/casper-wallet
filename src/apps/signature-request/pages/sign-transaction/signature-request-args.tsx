@@ -34,7 +34,8 @@ const ArgName: React.FC<{ name: string; inline?: boolean }> = ({
     style={{
       overflowWrap: 'anywhere',
       minWidth: 0,
-      marginRight: inline ? 8 : undefined
+      marginRight: inline ? 8 : undefined,
+      unicodeBidi: 'isolate'
     }}
   >
     {showInvisibleCharacters(name.toString())}
@@ -45,8 +46,6 @@ interface SignatureRequestArgsProps {
   args: Record<string, ITxSignatureRequestArg>;
   /** Replaces the default drawing of an argument value; null keeps the default. */
   renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
-  /** Stops indenting deeply nested values. */
-  showInFull?: boolean;
   /** Changes the order of the arguments; the transaction's order is the default. */
   orderArgs?: (args: ArgEntry[]) => ArgEntry[];
 }
@@ -54,7 +53,6 @@ interface SignatureRequestArgsProps {
 export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
   args,
   renderCustomValue,
-  showInFull = false,
   orderArgs
 }) => {
   const { t } = useTranslation();
@@ -153,7 +151,11 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                 {value.type === 'string' && (
                   <span style={{ wordBreak: 'break-word' }}>
                     {Boolean(key) && <ArgName name={key} inline />}
-                    <Typography type={'captionHash'} color={'contentPrimary'}>
+                    <Typography
+                      type={'captionHash'}
+                      color={'contentPrimary'}
+                      style={{ unicodeBidi: 'isolate' }}
+                    >
                       {showInvisibleCharacters(value.value.toString())}
                     </Typography>
                   </span>
@@ -161,7 +163,11 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                 {value.type === 'timestamp' && (
                   <span style={{ wordBreak: 'break-word' }}>
                     {Boolean(key) && <ArgName name={key} inline />}
-                    <Typography type={'captionHash'} color={'contentPrimary'}>
+                    <Typography
+                      type={'captionHash'}
+                      color={'contentPrimary'}
+                      style={{ unicodeBidi: 'isolate' }}
+                    >
                       {formatDate(value.value.toString())}
                     </Typography>
                   </span>
@@ -232,8 +238,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
         }
       };
 
-      const isIndented =
-        level > 0 && (!showInFull || level <= maxIndentedLevel);
+      const isIndented = level > 0 && level <= maxIndentedLevel;
 
       return (
         <LeftAlignedFlexColumn
@@ -246,7 +251,6 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
     },
     [
       renderCustomValue,
-      showInFull,
       t,
       theme.borderRadius.base,
       theme.color.backgroundSecondary

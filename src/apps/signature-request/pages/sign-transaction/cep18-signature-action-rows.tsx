@@ -52,7 +52,7 @@ export const Cep18SignatureActionRows: React.FC<{
     action.contractPackageHash ?? action.contractHash ?? '';
 
   return (
-    <SimpleContainer title={title}>
+    <SimpleContainer title={title} wrapTitle>
       {amount && (
         <AmountRow
           amount={amount.value}

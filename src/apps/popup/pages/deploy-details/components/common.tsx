@@ -41,11 +41,22 @@ const NftIndexContainer = styled.div`
 interface ContainerProps {
   title: string;
   children: React.ReactNode;
+  /** Breaks a long title instead of letting it widen the card, for a title being signed. */
+  wrapTitle?: boolean;
 }
 
-export const SimpleContainer = ({ title, children }: ContainerProps) => (
+export const SimpleContainer = ({
+  title,
+  children,
+  wrapTitle = false
+}: ContainerProps) => (
   <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
-    <Typography type="bodySemiBold">{title}</Typography>
+    <Typography
+      type="bodySemiBold"
+      style={wrapTitle ? { overflowWrap: 'anywhere' } : undefined}
+    >
+      {title}
+    </Typography>
     {children}
   </LeftAlignedFlexColumn>
 );

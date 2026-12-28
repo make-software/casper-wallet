@@ -24,6 +24,7 @@ import {
   ArgEntry,
   SignatureRequestArgs
 } from '@signature-request/pages/sign-transaction/signature-request-args';
+import { showInvisibleCharacters } from '@signature-request/pages/sign-transaction/visible-text';
 
 import {
   AlignedFlexRow,
@@ -101,6 +102,10 @@ export const UnknownContractActionRows = ({
     action.nativeEntryPoint === 'Burn' &&
     !action.burn;
   const inFull = showInFull || isUnsummarizedBurn;
+  const contractName =
+    'contractName' in action
+      ? showInvisibleCharacters(action.contractName ?? '')
+      : '';
 
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Small}>
@@ -195,7 +200,7 @@ export const UnknownContractActionRows = ({
             </PortalTooltip>
           </AlignedFlexRow>
         )}
-        <SimpleContainer title={title}>
+        <SimpleContainer title={title} wrapTitle>
           {(isTxSignatureRequestUnknownContractAction(action) ||
             isTxSignatureRequestWasmProxyAction(action)) && (
             <AlignedFlexRowContainer
@@ -210,7 +215,7 @@ export const UnknownContractActionRows = ({
                   action.contractPackageHash ?? action.contractHash ?? ''
                 }
                 size={20}
-                accountName={action.contractName ?? ''}
+                accountName={contractName}
                 iconUrl={action.iconUrl}
                 defaultSvg={DeployIcon.Generic}
               />
@@ -226,7 +231,7 @@ export const UnknownContractActionRows = ({
                   value={
                     action.contractPackageHash ?? action.contractHash ?? ''
                   }
-                  contractName={action.contractName}
+                  contractName={contractName}
                   variant={HashVariant.CaptionHash}
                   truncated={!inFull}
                   truncatedSize="base"
@@ -234,30 +239,33 @@ export const UnknownContractActionRows = ({
                   color="contentAction"
                 />
               </MaybeLink>
-              {Boolean(action.contractName ?? '') && (
+              {Boolean(contractName) && (
                 <Typography
                   type="captionRegular"
                   color={'contentSecondary'}
                   ellipsis={!inFull}
                   style={inFull ? undefined : { maxWidth: 123 }}
                 >
-                  {action.contractName ?? ''}
+                  {contractName}
                 </Typography>
               )}
             </AlignedFlexRowContainer>
           )}
           {isTxSignatureRequestUnknownContractAction(action) &&
             action.namedKey && (
-              <AlignedFlexRowContainer gap={SpacingSize.Small}>
+              <AlignedFlexRowContainer
+                gap={SpacingSize.Small}
+                style={{ flexWrap: 'wrap' }}
+              >
                 <Typography type="captionRegular" color="contentSecondary">
                   <Trans t={t}>Named key</Trans>
                 </Typography>
                 <Typography
                   type="captionHash"
                   color="contentPrimary"
-                  overflowWrap
+                  style={{ overflowWrap: 'anywhere', minWidth: 0 }}
                 >
-                  {action.namedKey}
+                  {showInvisibleCharacters(action.namedKey)}
                 </Typography>
               </AlignedFlexRowContainer>
             )}
@@ -267,7 +275,6 @@ export const UnknownContractActionRows = ({
               renderCustomValue ??
               (isUnsummarizedBurn ? renderUrefInFull : undefined)
             }
-            showInFull={inFull}
             orderArgs={
               orderArgs ?? (isUnsummarizedBurn ? putBurnArgsFirst : undefined)
             }
@@ -278,10 +285,7 @@ export const UnknownContractActionRows = ({
                 <Typography type="captionRegular" color="contentSecondary">
                   <Trans t={t}>Arguments to the proxy</Trans>
                 </Typography>
-                <SignatureRequestArgs
-                  args={action.proxyArgs}
-                  showInFull={inFull}
-                />
+                <SignatureRequestArgs args={action.proxyArgs} />
               </>
             )}
         </SimpleContainer>

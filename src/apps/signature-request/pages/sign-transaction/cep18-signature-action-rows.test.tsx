@@ -81,13 +81,15 @@ jest.mock('@popup/pages/deploy-details/components/common', () => ({
   ),
   SimpleContainer: ({
     title,
+    wrapTitle,
     children
   }: {
     title: string;
+    wrapTitle?: boolean;
     children: React.ReactNode;
   }) => (
     <section>
-      <h2>{title}</h2>
+      <h2 data-wraps={Boolean(wrapTitle)}>{title}</h2>
       {children}
     </section>
   )
@@ -130,6 +132,10 @@ const render = (overrides: Partial<ITxSignatureRequestCep18Action> = {}) => {
 };
 
 describe('Cep18SignatureActionRows', () => {
+  it('asks for a long title to be broken', () => {
+    expect(render()).toContain('<h2 data-wraps="true">Transfer from</h2>');
+  });
+
   it('shows the amount, the recipient and the owner with their keys in full', () => {
     const html = render();
     const positions = [

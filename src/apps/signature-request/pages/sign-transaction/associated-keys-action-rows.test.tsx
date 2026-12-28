@@ -440,7 +440,7 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
     const indents = (html: string) => html.match(/margin-left:16px/g)?.length;
 
     expect(indents(render({ isDecoded: false, args }))).toBe(6);
-    expect(indents(render({ type: 'UNKNOWN', args }))).toBe(30);
+    expect(indents(render({ type: 'UNKNOWN', args }))).toBe(6);
   });
 
   it('shows the arguments of the key change before any other', () => {

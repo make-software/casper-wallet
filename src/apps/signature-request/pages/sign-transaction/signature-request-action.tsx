@@ -41,6 +41,7 @@ import { KeyIdentity } from '@signature-request/pages/sign-transaction/key-ident
 import { getNftOwnerParty } from '@signature-request/pages/sign-transaction/signature-party';
 import { SignatureRequestArgs } from '@signature-request/pages/sign-transaction/signature-request-args';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
+import { showInvisibleCharacters } from '@signature-request/pages/sign-transaction/visible-text';
 
 import {
   AlignedSpaceBetweenFlexRow,
@@ -101,6 +102,10 @@ const ReservationRows = ({
   );
 };
 
+const getEntryPointTitle = (entryPoint: string) =>
+  DeployActionEntryPointNameMap[entryPoint] ??
+  showInvisibleCharacters(entryPoint);
+
 const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
   const action = signatureRequest.action;
 
@@ -109,9 +114,7 @@ const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
   } else if (isTxSignatureRequestAssociatedKeysAction(action)) {
     return getAssociatedKeysTitle(action);
   } else if (isTxSignatureRequestAuctionAction(action)) {
-    const entryPoint = getAuctionEntryPointName(action.entryPoint);
-
-    return DeployActionEntryPointNameMap[entryPoint] ?? entryPoint;
+    return getEntryPointTitle(getAuctionEntryPointName(action.entryPoint));
   } else if (
     isTxSignatureRequestCep18Action(action) ||
     isTxSignatureRequestNftAction(action) ||
@@ -119,9 +122,7 @@ const getActionTitle = (signatureRequest: ITxSignatureRequest) => {
     isTxSignatureRequestUnknownContractAction(action) ||
     isTxSignatureRequestWasmProxyAction(action)
   ) {
-    return (
-      DeployActionEntryPointNameMap[action.entryPoint] ?? action.entryPoint
-    );
+    return getEntryPointTitle(action.entryPoint);
   } else if (isTxSignatureRequestWasmAction(action)) {
     return 'WASM transaction';
   }

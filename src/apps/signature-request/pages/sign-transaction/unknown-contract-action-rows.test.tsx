@@ -38,8 +38,19 @@ jest.mock('@libs/ui/components/portal-tooltip/portal-tooltip', () => ({
   )
 }));
 jest.mock('@popup/pages/deploy-details/components/common', () => ({
-  SimpleContainer: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
+  SimpleContainer: ({
+    title,
+    wrapTitle,
+    children
+  }: {
+    title: string;
+    wrapTitle?: boolean;
+    children: React.ReactNode;
+  }) => (
+    <section>
+      <h2 data-wraps={Boolean(wrapTitle)}>{title}</h2>
+      {children}
+    </section>
   )
 }));
 jest.mock('@libs/ui/components/account-info-row/account-info-row', () => ({
@@ -252,6 +263,37 @@ describe('UnknownContractActionRows burn and named key', () => {
 
   it('has no named key row without one', () => {
     expect(renderCard({})).not.toContain('Named key');
+  });
+
+  it('breaks a long named key instead of widening the card', () => {
+    const namedKey = 'k'.repeat(81);
+
+    expect(renderCard({ namedKey })).toMatch(
+      new RegExp(
+        `<div[^>]*style="flex-wrap:wrap"[^>]*><span[^>]*>Named key</span><span[^>]*style="overflow-wrap:anywhere;min-width:0"[^>]*>${namedKey}</span>`
+      )
+    );
+  });
+
+  it('asks for a long title to be broken', () => {
+    expect(renderCard({})).toContain('<h2 data-wraps="true">Burn</h2>');
+  });
+
+  it('shows the invisible characters of the named key', () => {
+    const markup = renderCard({ namedKey: 'my_vault\u200B' });
+
+    expect(markup).toContain('>my_vault\\u200B</span>');
+    expect(markup).not.toContain('\u200B');
+  });
+
+  it('shows the invisible characters of the contract name', () => {
+    const markup = renderCard({
+      contractName: 'named key: my_vault\u200B',
+      contractHash: 'cd'.repeat(32)
+    });
+
+    expect(markup).toContain('>named key: my_vault\\u200B</span>');
+    expect(markup).not.toContain('\u200B');
   });
 });
 
