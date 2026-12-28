@@ -1,6 +1,6 @@
 import { ITxSignatureRequestArg, formatTokenBalance } from 'casper-wallet-core';
 import React, { type JSX, useCallback } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import styled, { useTheme } from 'styled-components';
 
 import {
@@ -51,7 +51,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
             <>
               {Boolean(key) && key !== '-' && (
                 <Typography type="captionRegular" color="contentPrimary">
-                  <Trans t={t}>{key.toString()}</Trans>
+                  {key.toString()}
                 </Typography>
               )}
               {customValue}
@@ -75,7 +75,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                   <>
                     {Boolean(key) && (
                       <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
+                        {key.toString()}
                       </Typography>
                     )}
                     <Typography
@@ -88,9 +88,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                         wordBreak: 'break-all'
                       }}
                     >
-                      <Trans t={t}>
-                        {formatTokenBalance(value.value.toString(), 0, 0)}
-                      </Trans>
+                      {formatTokenBalance(value.value.toString(), 0, 0)}
                     </Typography>
                   </>
                 )}
@@ -99,7 +97,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                   <>
                     {Boolean(key) && (
                       <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
+                        {key.toString()}
                       </Typography>
                     )}
                     <AccountInfoRow
@@ -117,7 +115,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                   <>
                     {Boolean(key) && (
                       <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
+                        {key.toString()}
                       </Typography>
                     )}
                     <MaybeLink link={value.link}>
@@ -137,7 +135,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                   <>
                     {Boolean(key) && (
                       <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
+                        {key.toString()}
                       </Typography>
                     )}
                     <MaybeLink link={value.link}>
@@ -161,11 +159,11 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                         color="contentPrimary"
                         style={{ marginRight: 8 }}
                       >
-                        <Trans t={t}>{key.toString()}</Trans>
+                        {key.toString()}
                       </Typography>
                     )}
                     <Typography type={'captionHash'} color={'contentPrimary'}>
-                      <Trans t={t}>{value.value.toString()}</Trans>
+                      {value.value.toString()}
                     </Typography>
                   </span>
                 )}
@@ -177,11 +175,11 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                         color="contentPrimary"
                         style={{ marginRight: 8 }}
                       >
-                        <Trans t={t}>{key.toString()}</Trans>
+                        {key.toString()}
                       </Typography>
                     )}
                     <Typography type={'captionHash'} color={'contentPrimary'}>
-                      <Trans t={t}>{formatDate(value.value.toString())}</Trans>
+                      {formatDate(value.value.toString())}
                     </Typography>
                   </span>
                 )}
@@ -201,7 +199,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                     color="contentPrimary"
                     style={{ marginRight: 8 }}
                   >
-                    <Trans t={t}>{key.toString()}</Trans>
+                    {key.toString()}
                   </Typography>
                 )}
                 {...value.value
@@ -223,7 +221,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                     color="contentPrimary"
                     style={{ marginRight: 8 }}
                   >
-                    <Trans t={t}>{key.toString()}</Trans>
+                    {key.toString()}
                   </Typography>
                 )}
                 {...Object.entries(value.value)
@@ -262,7 +260,7 @@ export const SignatureRequestArgs: React.FC<SignatureRequestArgsProps> = ({
                     color="contentPrimary"
                     style={{ marginRight: 8 }}
                   >
-                    <Trans t={t}>{key.toString()}</Trans>
+                    {key.toString()}
                   </Typography>
                 )}
                 {...value.value

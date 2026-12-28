@@ -1,13 +1,26 @@
-import type { ITxSignatureRequestCep18Action } from 'casper-wallet-core';
+import {
+  type ITxSignatureRequestCep18Action,
+  type ITxSignatureRequestNFTAction,
+  formatAddress
+} from 'casper-wallet-core';
+import { getAccountHashFromPublicKey } from 'casper-wallet-core/src/utils/casperSdk/accountHash';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ThemeProvider } from 'styled-components';
 
 import { lightTheme } from '@libs/ui/theme-config';
 
-import { Cep18SignatureActionRows } from './cep18-signature-action-rows';
+import {
+  Cep18SignatureActionRows,
+  PartyRow
+} from './cep18-signature-action-rows';
+import { getNftOwnerParty } from './signature-party';
+
+const PUBLIC_KEY = `01${'11'.repeat(32)}`;
+const SAVED_HASH = getAccountHashFromPublicKey(PUBLIC_KEY);
 
 const mockAuctionHash = 'ab'.repeat(32);
+let mockSavedKeys: { publicKey: string; name: string }[] = [];
 
 jest.mock('react-i18next', () => ({
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -23,10 +36,10 @@ jest.mock('@background/redux/settings/selectors', () => ({
   })
 }));
 jest.mock('@background/redux/vault/selectors', () => ({
-  selectVaultAccounts: () => []
+  selectVaultAccounts: () => mockSavedKeys
 }));
 jest.mock('@background/redux/contacts/selectors', () => ({
-  selectAllContacts: () => []
+  selectAllContacts: () => mockSavedKeys
 }));
 // The real modules need a DOM or an extension context.
 jest.mock('@hooks/use-is-dark-mode', () => ({ useIsDarkMode: () => false }));
@@ -146,6 +159,12 @@ describe('Cep18SignatureActionRows', () => {
     expect(html).not.toContain('N/A');
   });
 
+  it('names a contract without a name by its hash', () => {
+    const html = render({ contractName: '' });
+
+    expect(html).toContain(`>${formatAddress('ff'.repeat(32))}<`);
+  });
+
   it('lists other arguments under their caption', () => {
     expect(
       render({ args: { memo: { type: 'string', value: 'hello' } } })
@@ -154,5 +173,54 @@ describe('Cep18SignatureActionRows', () => {
 
   it('has no other arguments caption without arguments', () => {
     expect(render()).not.toContain('Other arguments');
+  });
+});
+
+describe('a party whose bytes match a saved account and contact', () => {
+  beforeEach(() => {
+    mockSavedKeys = [{ publicKey: PUBLIC_KEY, name: 'Main' }];
+  });
+  afterEach(() => {
+    mockSavedKeys = [];
+  });
+
+  const expectContract = (html: string) => {
+    expect(html).toContain('>Contract<');
+    expect(html).not.toContain('Your account');
+    expect(html).not.toContain('>Contact<');
+  };
+
+  it('is named when it is an account key', () => {
+    expect(render({ recipientKey: SAVED_HASH })).toMatch(
+      />Your account<.*>Contact</
+    );
+  });
+
+  it('is a contract as the recipient', () => {
+    expectContract(
+      render({ recipientKey: SAVED_HASH, recipientKeyType: 'contractHash' })
+    );
+  });
+
+  it('is a contract as the owner', () => {
+    expectContract(
+      render({ ownerKey: SAVED_HASH, ownerKeyType: 'contractHash' })
+    );
+  });
+
+  it('is a contract as the owner of an NFT', () => {
+    const party = getNftOwnerParty({
+      ownerKey: SAVED_HASH,
+      ownerKeyType: 'contractHash',
+      ownerAccountInfo: null
+    } as ITxSignatureRequestNFTAction);
+
+    expectContract(
+      renderToStaticMarkup(
+        <ThemeProvider theme={lightTheme}>
+          <PartyRow party={party!} />
+        </ThemeProvider>
+      )
+    );
   });
 });

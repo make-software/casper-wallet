@@ -75,6 +75,12 @@ export const UnknownContractActionRows = ({
   const attachedValueText = isTxSignatureRequestWasmProxyAction(action)
     ? getAttachedValueText(action)
     : null;
+  // Core gives no summary for a Burn with unexpected arguments, so the raw ones must stay visible.
+  const isUnsummarizedBurn =
+    isTxSignatureRequestUnknownContractAction(action) &&
+    action.nativeEntryPoint === 'Burn' &&
+    !action.burn;
+  const inFull = showInFull || isUnsummarizedBurn;
 
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Small}>
@@ -123,14 +129,21 @@ export const UnknownContractActionRows = ({
           )}
         </LeftAlignedFlexColumn>
       )}
+      {isUnsummarizedBurn && (
+        <Typography type="captionRegular" color="contentPrimary">
+          <Trans t={t}>
+            This transaction burns CSPR. The amount could not be summarized,
+            check the arguments below.
+          </Trans>
+        </Typography>
+      )}
       <div
         ref={contentRef}
         style={{
-          maxHeight:
-            showInFull || expanded ? undefined : `${collapsedHeight}px`,
+          maxHeight: inFull || expanded ? undefined : `${collapsedHeight}px`,
           overflow: 'hidden',
           transition: 'max-height 0.3s ease',
-          wordBreak: showInFull ? 'break-word' : undefined
+          wordBreak: inFull ? 'break-word' : undefined
         }}
       >
         {action.type === 'WASM_PROXY' && (
@@ -166,7 +179,7 @@ export const UnknownContractActionRows = ({
             isTxSignatureRequestWasmProxyAction(action)) && (
             <AlignedFlexRowContainer
               gap={SpacingSize.Small}
-              style={showInFull ? { flexWrap: 'wrap' } : undefined}
+              style={inFull ? { flexWrap: 'wrap' } : undefined}
             >
               <Typography type="captionRegular" color="contentSecondary">
                 <Trans t={t}>with</Trans>
@@ -194,7 +207,7 @@ export const UnknownContractActionRows = ({
                   }
                   contractName={action.contractName}
                   variant={HashVariant.CaptionHash}
-                  truncated={!showInFull}
+                  truncated={!inFull}
                   truncatedSize="base"
                   withCopyOnSelfClick={!action.contractLink}
                   color="contentAction"
@@ -204,8 +217,8 @@ export const UnknownContractActionRows = ({
                 <Typography
                   type="captionRegular"
                   color={'contentSecondary'}
-                  ellipsis={!showInFull}
-                  style={showInFull ? undefined : { maxWidth: 123 }}
+                  ellipsis={!inFull}
+                  style={inFull ? undefined : { maxWidth: 123 }}
                 >
                   {action.contractName ?? ''}
                 </Typography>
@@ -230,7 +243,7 @@ export const UnknownContractActionRows = ({
           <SignatureRequestArgs
             args={action.args}
             renderCustomValue={renderCustomValue}
-            showInFull={showInFull}
+            showInFull={inFull}
             orderArgs={orderArgs}
           />
           {isTxSignatureRequestWasmProxyAction(action) &&
@@ -241,14 +254,14 @@ export const UnknownContractActionRows = ({
                 </Typography>
                 <SignatureRequestArgs
                   args={action.proxyArgs}
-                  showInFull={showInFull}
+                  showInFull={inFull}
                 />
               </>
             )}
         </SimpleContainer>
       </div>
 
-      {!showInFull && overflowing && (
+      {!inFull && overflowing && (
         <AlignedFlexRowContainer
           gap={SpacingSize.Small}
           onClick={() => setExpanded(prev => !prev)}

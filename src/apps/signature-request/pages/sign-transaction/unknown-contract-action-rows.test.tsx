@@ -85,6 +85,22 @@ describe('UnknownContractActionRows spending limit', () => {
     expect(markup).toContain('10 CSPR ($0.20)');
   });
 
+  it('says a WASM card without a limit can spend any amount', () => {
+    const markup = render(
+      <UnknownContractActionRows
+        title="WASM"
+        action={{ ...wasmAction, spendingLimit: null }}
+      />
+    );
+
+    const label = markup.indexOf('Can spend up to');
+    const limit = markup.indexOf('No limit (custom payment)');
+
+    expect(label).toBeGreaterThan(-1);
+    expect(limit).toBeGreaterThan(label);
+    expect(markup.indexOf('max-height:116px')).toBeGreaterThan(limit);
+  });
+
   it('has no spending limit row on a WASM proxy card', () => {
     const proxyAction = {
       type: 'WASM_PROXY',
@@ -174,6 +190,19 @@ describe('UnknownContractActionRows burn and named key', () => {
 
     expect(markup).not.toContain('Burns');
     expect(markup).not.toContain('from your main purse');
+  });
+
+  it('never collapses a native Burn whose amount it cannot summarize', () => {
+    const markup = renderCard({
+      nativeEntryPoint: 'Burn',
+      args: { amount: { type: 'number', value: '5000000000' } }
+    } as unknown as Partial<ITxSignatureRequestUnknownContractAction>);
+
+    const warning = markup.indexOf('This transaction burns CSPR');
+
+    expect(warning).toBeGreaterThan(-1);
+    expect(markup.indexOf('5,000,000,000')).toBeGreaterThan(warning);
+    expect(markup).not.toContain('max-height:116px');
   });
 
   it('names the targeted named key', () => {

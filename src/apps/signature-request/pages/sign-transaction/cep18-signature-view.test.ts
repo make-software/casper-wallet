@@ -150,9 +150,28 @@ describe('getCep18SignatureRows', () => {
     expect(rows.hasOtherArgs).toBe(true);
   });
 
-  it('has neither amount nor counterparty for another entry point', () => {
+  it.each(['init', 'set_metadata'])(
+    'shows a known amount of %s, which core removes from its arguments',
+    entryPoint => {
+      const rows = getCep18SignatureRows(
+        action({ entryPoint, recipientKey: '' })
+      );
+
+      expect(rows.amountLabel).toBe('of');
+      expect(rows.amount).toEqual(AMOUNT);
+    }
+  );
+
+  it('has neither amount nor counterparty for another entry point without an amount', () => {
     const rows = getCep18SignatureRows(
-      action({ entryPoint: 'set_metadata', recipientKey: '' })
+      action({
+        entryPoint: 'init',
+        recipientKey: '',
+        isAmountUnknown: true,
+        amount: 'N/A',
+        decimalAmount: 'N/A',
+        formattedDecimalAmount: 'N/A'
+      })
     );
 
     expect(rows.amount).toBeNull();

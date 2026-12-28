@@ -59,6 +59,8 @@ export const loadSignatureRequest = async ({
       withProxyHeader: false
     });
   } catch (e) {
+    console.error(e, 'prepare signature request error');
+
     if (!isParsed || e instanceof InvalidTransactionJsonError) {
       answerDapp(INVALID_TRANSACTION_JSON.description);
       throw Error(INVALID_TRANSACTION_JSON.description);

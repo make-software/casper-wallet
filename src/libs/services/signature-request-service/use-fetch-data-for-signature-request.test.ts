@@ -98,6 +98,19 @@ describe('loadSignatureRequest', () => {
     expectDappAnswer(prepareFailed);
   });
 
+  it('logs the original error behind the wallet copy', async () => {
+    const error = new Error('boom');
+    prepareSignatureRequest.mockRejectedValue(error);
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+
+    await expect(loadSignatureRequest(params)).rejects.toThrow(prepareFailed);
+    expect(consoleError).toHaveBeenCalledWith(
+      error,
+      'prepare signature request error'
+    );
+    consoleError.mockRestore();
+  });
+
   it('resolves with the prepared request and sends no response', async () => {
     const request = { id: 'prepared' };
     prepareSignatureRequest.mockResolvedValue(request);

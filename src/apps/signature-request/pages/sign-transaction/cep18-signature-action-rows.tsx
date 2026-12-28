@@ -1,4 +1,7 @@
-import type { ITxSignatureRequestCep18Action } from 'casper-wallet-core';
+import {
+  type ITxSignatureRequestCep18Action,
+  formatAddress
+} from 'casper-wallet-core';
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -45,6 +48,8 @@ export const Cep18SignatureActionRows: React.FC<{
 }> = ({ title, action }) => {
   const { amountLabel, amount, counterparty, owner, hasOtherArgs } =
     getCep18SignatureRows(action);
+  const contractPackageHash =
+    action.contractPackageHash ?? action.contractHash ?? '';
 
   return (
     <SimpleContainer title={title}>
@@ -57,10 +62,8 @@ export const Cep18SignatureActionRows: React.FC<{
         />
       )}
       <ContractInfoRow
-        contractPackageHash={
-          action.contractPackageHash ?? action.contractHash ?? ''
-        }
-        contractName={action.contractName}
+        contractPackageHash={contractPackageHash}
+        contractName={action.contractName || formatAddress(contractPackageHash)}
         iconUrl={action.iconUrl}
         defaultSvg={DeployIcon.Cep18Default}
         additionalInfo="token(s)"

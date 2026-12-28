@@ -36,14 +36,14 @@ export const getCep18SignatureRows = (
 
   return {
     amountLabel: labels?.amount ?? 'of',
-    amount:
-      labels && shouldShowActionAmount(action)
-        ? {
-            value: action.formattedDecimalAmount,
-            symbol: action.symbol,
-            fiat: action.fiatAmount
-          }
-        : null,
+    // Core drops `amount` from `args` on every entry point, so it can only be shown here.
+    amount: shouldShowActionAmount(action)
+      ? {
+          value: action.formattedDecimalAmount,
+          symbol: action.symbol,
+          fiat: action.fiatAmount
+        }
+      : null,
     counterparty:
       labels?.recipient && recipientKey
         ? {

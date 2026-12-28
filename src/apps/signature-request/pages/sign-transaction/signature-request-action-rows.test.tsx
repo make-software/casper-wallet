@@ -2,6 +2,7 @@ import type {
   IAuctionReservation,
   ITxSignatureRequest,
   ITxSignatureRequestAuctionAction,
+  ITxSignatureRequestCep18Action,
   ITxSignatureRequestNFTAction
 } from 'casper-wallet-core';
 import React from 'react';
@@ -58,7 +59,9 @@ jest.mock('@libs/ui/components/account-info-row/account-info-row', () => ({
 jest.mock('@popup/pages/deploy-details/components/common', () => ({
   AmountRow: () => null,
   ContractInfoRow: () => null,
-  SimpleContainer: () => null
+  SimpleContainer: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  )
 }));
 jest.mock(
   '@popup/pages/deploy-details/components/action-rows/auction-action-rows',
@@ -275,5 +278,36 @@ describe('SignatureRequestAction auction keys', () => {
     expect(renderAuction({ ...keys, entryPoint, reservations: null })).toMatch(
       new RegExp(`>Auction history card<.*>${label}<.*>${V}<`)
     );
+  });
+});
+
+describe('SignatureRequestAction CEP-18', () => {
+  it('shows the spender of an allowance with the key in full', () => {
+    const action = {
+      type: 'CEP18',
+      entryPoint: 'increase_allowance',
+      recipientKey: B,
+      recipientKeyType: 'accountHash',
+      recipientAccountInfo: null,
+      ownerKey: null,
+      ownerKeyType: null,
+      ownerAccountInfo: null,
+      isAmountUnknown: false,
+      amount: '5000000000',
+      formattedDecimalAmount: '5',
+      symbol: 'TKN',
+      fiatAmount: '',
+      args: {}
+    } as ITxSignatureRequestCep18Action;
+
+    const html = renderToStaticMarkup(
+      <ThemeProvider theme={lightTheme}>
+        <SignatureRequestAction
+          signatureRequest={{ action } as ITxSignatureRequest}
+        />
+      </ThemeProvider>
+    );
+
+    expect(html).toMatch(new RegExp(`>spender<.*>${B}<`));
   });
 });
