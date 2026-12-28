@@ -5,6 +5,7 @@ import { isBundledAssetPath } from '@src/utils';
 
 import { TokenType } from '@hooks/use-casper-token';
 
+import { isNativeCsprToken } from '@libs/entities/Token';
 import {
   AlignedFlexRow,
   AlignedSpaceBetweenFlexRow,
@@ -117,7 +118,7 @@ export const TokenPlate = ({
                   {token?.symbol}
                 </Typography>
 
-                {(token?.name === 'Casper' || token?.amountFiat) && (
+                {(isNativeCsprToken(token) || token?.amountFiat) && (
                   <Typography
                     type="captionRegular"
                     color="contentSecondary"

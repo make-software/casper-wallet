@@ -1,6 +1,21 @@
 import { ITokenWithFiatBalance } from 'casper-wallet-core';
 
+import { isBundledAssetPath } from '@src/utils';
+
 import { TokenType } from '@hooks/use-casper-token';
+
+const CEP18_FALLBACK_ICON = 'assets/icons/cep18-contract-icon.svg';
+
+const isNativeCsprLabel = (label: string) =>
+  ['casper', 'cspr'].includes(label.trim().toLowerCase());
+
+/** A contract picks its own name and symbol, so one that copies native CSPR is marked. */
+const markCsprLookalike = (label: string) =>
+  isNativeCsprLabel(label) ? `${label.trim()} (CEP-18)` : label;
+
+// A bundled path would render the extension's own artwork, the native CSPR icon included.
+const getCep18Icon = (iconUrl: string | null) =>
+  iconUrl && !isBundledAssetPath(iconUrl) ? iconUrl : CEP18_FALLBACK_ICON;
 
 export const formatCep18Tokens = (
   cep18Tokens: ITokenWithFiatBalance[] | undefined
@@ -9,17 +24,17 @@ export const formatCep18Tokens = (
     ?.map<TokenType>(token => ({
       id: token.contractPackageHash,
       contractPackageHash: token.contractPackageHash,
-      name: token.name,
+      name: markCsprLookalike(token.name),
       balance: token.balance,
       amount: token.formattedDecimalBalance,
-      symbol: token.symbol,
+      symbol: markCsprLookalike(token.symbol),
       decimals: token.decimals,
       amountFiat: token.formattedFiatBalance,
       amountFiatDecimal: token.fiatBalance,
       tokenPrice: token.fiatPrice?.toString(),
       tokenPriceProvider: token.marketDataProvider,
       tokenPriceProviderUrl: token.marketDataProviderUrl,
-      icon: token.iconUrl || 'assets/icons/cep18-contract-icon.svg'
+      icon: getCep18Icon(token.iconUrl)
     }))
     .sort((a, b) => {
       const first = a.amount.split(',').join('');
