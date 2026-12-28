@@ -47,7 +47,9 @@ jest.mock(
   () => ({ NftActionsRows: () => null })
 );
 jest.mock('@popup/pages/swap/components/swap-banner', () => ({
-  SwapBanner: ({ title }: { title: string }) => <aside>{title}</aside>
+  SwapBanner: ({ title, body }: { title: string; body: string }) => (
+    <aside>{`${title}: ${body}`}</aside>
+  )
 }));
 jest.mock('./clamped-text', () => ({
   ClampedText: ({ text }: { text: string }) => <mark>{text}</mark>
@@ -128,7 +130,9 @@ describe('SignatureRequestAction CSPR.market offer', () => {
     ['make_offer', '1,500'],
     ['buy_now', '1']
   ])('says the price of %s with amount %s is not shown', (name, amount) => {
-    expect(render(amount, name)).toContain('<aside>Price not shown</aside>');
+    expect(render(amount, name)).toContain(
+      '<aside>Price not shown: This request may set or pay a price that Casper Wallet can’t show. Sign only if you trust this site.</aside>'
+    );
   });
 
   it.each([

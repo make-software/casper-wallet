@@ -229,7 +229,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
               icon="assets/icons/info.svg"
               title={t('Price not shown')}
               body={t(
-                'Casper Wallet can’t show the price in this request. Check it in the raw data below before you sign.'
+                'This request may set or pay a price that Casper Wallet can’t show. Sign only if you trust this site.'
               )}
             />
           </div>
