@@ -36,8 +36,11 @@ describe('formatCep18Tokens', () => {
   it.each([
     ['Casper', 'CSPR', 'Casper (CEP-18)', 'CSPR (CEP-18)'],
     [' casper ', 'cspr', 'casper (CEP-18)', 'cspr (CEP-18)'],
-    ['CSPR', 'ABC', 'CSPR (CEP-18)', 'ABC'],
-    ['Wrapped CSPR', 'WCSPR', 'Wrapped CSPR', 'WCSPR']
+    ['CSPR', 'ABC', 'CSPR (CEP-18)', 'ABC (CEP-18)'],
+    ['Some Token', 'cspr', 'Some Token (CEP-18)', 'cspr (CEP-18)'],
+    ['Casper', 'ABC', 'Casper (CEP-18)', 'ABC (CEP-18)'],
+    ['Wrapped CSPR', 'WCSPR', 'Wrapped CSPR (CEP-18)', 'WCSPR (CEP-18)'],
+    ['Casper Punks', 'CPNK', 'Casper Punks', 'CPNK']
   ])('labels %s / %s as %s / %s', (name, symbol, shownName, shownSymbol) => {
     expect(format({ name, symbol })).toMatchObject({
       id: HASH,
@@ -58,6 +61,12 @@ describe('formatCep18Tokens', () => {
     // a direction override would otherwise render the mark backwards
     ['CSPR\u202E', 'CSPR (CEP-18)'],
     ['CSPR\u2800', 'CSPR (CEP-18)'],
+    ['CSPR\uFFFC', 'CSPR (CEP-18)'],
+    ['CS\uFFFCPR', 'CSPR (CEP-18)'],
+    ['CSPR\u0008', 'CSPR (CEP-18)'],
+    ['CS\u001DPR', 'CSPR (CEP-18)'],
+    ['CSPR\uFE0F', 'CSPR (CEP-18)'],
+    ['CSPR\u3164', 'CSPR (CEP-18)'],
     ['\uFF23\uFF33\uFF30\uFF32', '\uFF23\uFF33\uFF30\uFF32 (CEP-18)']
   ])('marks %j, which reads as native CSPR', (label, shown) => {
     expect(format({ name: label, symbol: label })).toMatchObject({
@@ -87,6 +96,16 @@ describe('formatCep18Tokens', () => {
     expect(format({ name: label, symbol: label })).toMatchObject({
       name: shown,
       symbol: shown
+    });
+  });
+
+  it.each([
+    '\u{1F468}\u200D\u{1F469}\u200D\u{1F467} Coin',
+    '\u0645\u06CC\u200C\u062E'
+  ])('keeps the joiners that %j needs to be drawn', label => {
+    expect(format({ name: label, symbol: label })).toMatchObject({
+      name: label,
+      symbol: label
     });
   });
 

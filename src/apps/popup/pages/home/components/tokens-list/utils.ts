@@ -6,24 +6,33 @@ import { TokenType } from '@hooks/use-casper-token';
 
 const CEP18_FALLBACK_ICON = 'assets/icons/cep18-contract-icon.svg';
 
-// U+2800 is the blank braille cell: a symbol by category, but drawn as a space
-const INVISIBLE_CHARS = /[\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/gu;
+// U+2800 and U+FFFC are symbols by category, but the first is blank and the second draws nothing
+const HIDDEN_CHARS =
+  /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\u2800\uFFFC]/gu;
 
 const DIRECTION_CONTROLS = /\p{Bidi_Control}/gu;
 
-const isNativeCsprLabel = (label: string) =>
-  ['casper', 'cspr'].includes(label.normalize('NFKC').trim().toLowerCase());
+const stripHidden = (label: string) => label.replace(HIDDEN_CHARS, '').trim();
+
+const readsAsNativeCspr = (label: string) => {
+  const text = stripHidden(label).normalize('NFKC').trim().toLowerCase();
+
+  return text === 'casper' || text.includes('cspr');
+};
 
 /**
- * A contract picks its own name and symbol, so one that copies native CSPR is marked,
- * and none keeps the direction controls that could make it read as another.
+ * A contract picks its own name and symbol, so both are marked when either one could be taken for
+ * native CSPR. This only labels the token: `isNativeCsprToken` decides what it is.
  */
-const getCep18Label = (label: string) => {
-  const visible = label.replace(INVISIBLE_CHARS, '').trim();
+const getCep18Labels = ({
+  name,
+  symbol
+}: Pick<ITokenWithFiatBalance, 'name' | 'symbol'>) => {
+  const getLabel = [name, symbol].some(readsAsNativeCspr)
+    ? (label: string) => `${stripHidden(label)} (CEP-18)`
+    : (label: string) => label.replace(DIRECTION_CONTROLS, '');
 
-  return isNativeCsprLabel(visible)
-    ? `${visible} (CEP-18)`
-    : label.replace(DIRECTION_CONTROLS, '');
+  return { name: getLabel(name), symbol: getLabel(symbol) };
 };
 
 // A bundled path would render the extension's own artwork, the native CSPR icon included.
@@ -37,10 +46,9 @@ export const formatCep18Tokens = (
     ?.map<TokenType>(token => ({
       id: token.contractPackageHash,
       contractPackageHash: token.contractPackageHash,
-      name: getCep18Label(token.name),
+      ...getCep18Labels(token),
       balance: token.balance,
       amount: token.formattedDecimalBalance,
-      symbol: getCep18Label(token.symbol),
       decimals: token.decimals,
       amountFiat: token.formattedFiatBalance,
       amountFiatDecimal: token.fiatBalance,
