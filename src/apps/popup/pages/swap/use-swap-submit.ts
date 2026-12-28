@@ -3,6 +3,7 @@ import {
   ICasperSigner,
   ISwapFlowDeps,
   ISwapFlowState,
+  ITransactionStatusRepository,
   IWrapFlowState,
   SwapFlowEvent,
   WrapFlowEvent,
@@ -10,6 +11,7 @@ import {
   createPrivateKeySigner,
   createSwapFlowRunner,
   createWrapFlowRunner,
+  getNodeErrorDetails,
   initialSwapFlowState,
   initialWrapFlowState,
   isLedgerSignatureCancelled,
@@ -82,14 +84,18 @@ import {
   withoutPendingApproval
 } from './swap-repark';
 import {
+  ISentApproval,
   ISwapRun,
   ISwapRunTarget,
   createCancellableSigner,
+  findBlockingRun,
+  forgetFailedApproval,
   forgetSentApproval,
-  isSameSwapRunTarget,
   openSwapRun,
   recallSentApproval,
-  rememberSentApproval
+  rememberSentApproval,
+  rememberUnseenRun,
+  takeUnseenRun
 } from './swap-run';
 import { ISwapReviewData } from './types';
 
@@ -115,6 +121,8 @@ export interface ISwapSubmitApi {
   isProcessing: boolean;
   /** The reviewed trade already went out, so its CTA stays disabled. */
   isSubmitted: boolean;
+  /** `submit` is held back by a run the user left. */
+  isWaitingForPreviousRun: boolean;
 }
 
 type SwapSubmitState =
@@ -134,6 +142,26 @@ const resettableWrapReducer = (
   event: Resettable<WrapFlowEvent>
 ): IWrapFlowState =>
   event.type === 'reset' ? initialWrapFlowState : wrapFlowReducer(state, event);
+
+// JSON-RPC codes are negative; transport errors can carry positive ones.
+const isNodeRejection = (error: unknown): boolean =>
+  (getNodeErrorDetails(error)?.code ?? 0) < 0;
+
+// An approval that failed on chain grants nothing, so a retry must not wait for it.
+const approvalAwareStatusRepository: ITransactionStatusRepository = {
+  observeTransaction: params =>
+    transactionStatusRepository.observeTransaction(params),
+  waitForTransaction: async params => {
+    const outcome =
+      await transactionStatusRepository.waitForTransaction(params);
+
+    if (outcome.status === 'failure') {
+      forgetFailedApproval(params.hash);
+    }
+
+    return outcome;
+  }
+};
 
 /**
  * Runs the swap or wrap flow `review` names, folding its `events$` through core's reducer. The
@@ -205,8 +233,8 @@ export const useSwapSubmit = ({
     }
   }, []);
 
-  // The device signs nothing while an approval is outstanding, so a Ledger failure leaves none
-  // to wait for. The trade stays parked for the retry.
+  // The permission window retries from the stored payload, so a landed approval is dropped there
+  // too; a retry on this page follows `forgetSentApproval` instead.
   const clearPendingApproval = useCallback(() => {
     const parked = parkedPayloadRef.current;
 
@@ -282,8 +310,10 @@ export const useSwapSubmit = ({
     ) => {
       switch (outcome.kind) {
         case 'sent':
+          run.markBroadcast();
+
           // Every leg is the user's own transaction, so all of them belong in Activity — a
-          // carried approval is already there.
+          // carried approval is already there, and already remembered.
           if (outcome.hash !== carriedApprovalHash) {
             dispatchToMainStore(
               accountPendingDeployHashesChanged(outcome.hash)
@@ -291,9 +321,15 @@ export const useSwapSubmit = ({
           }
 
           if (outcome.isSubmitted) {
-            run.markSent();
-            forgetSentApproval();
-          } else {
+            forgetSentApproval(run.target);
+
+            if (run.isCancelled()) {
+              rememberUnseenRun(run.target, {
+                kind: 'sent',
+                hash: outcome.hash
+              });
+            }
+          } else if (outcome.hash !== carriedApprovalHash) {
             rememberSentApproval(run.target, {
               hash: outcome.hash,
               isDeploy: !supportsTransactionV1
@@ -303,16 +339,7 @@ export const useSwapSubmit = ({
           break;
 
         case 'cancelled':
-          if (!run.isCancelled()) {
-            forgetSentApproval();
-          }
-
-          run.settle();
-
-          break;
-
         case 'failed':
-          forgetSentApproval();
           run.settle();
 
           break;
@@ -325,7 +352,11 @@ export const useSwapSubmit = ({
   );
 
   const applyOutcome = useCallback(
-    (run: ISwapRun, outcome: SwapFlowOutcome) => {
+    (
+      run: ISwapRun,
+      outcome: SwapFlowOutcome,
+      carriedApproval: ISentApproval | undefined
+    ) => {
       if (runRef.current !== run) {
         // Cancelled too late to stop the swap, so its own review must not be sent again.
         if (
@@ -336,6 +367,7 @@ export const useSwapSubmit = ({
           updateSubmitGuard({ type: 'outcome', outcome });
 
           if (runRef.current == null && reviewRef.current === run.review) {
+            takeUnseenRun(run.target);
             onSubmitted();
           }
         }
@@ -370,7 +402,9 @@ export const useSwapSubmit = ({
           const nextParked = resolveParkedSwapPayload(
             outcome,
             parkedPayloadRef.current,
-            !supportsTransactionV1
+            outcome.hash === carriedApproval?.hash
+              ? carriedApproval.isDeploy
+              : !supportsTransactionV1
           );
 
           if (nextParked !== undefined) {
@@ -424,6 +458,20 @@ export const useSwapSubmit = ({
       updateSubmitGuard
     ]
   );
+
+  const reportUnconfirmedRun = useCallback(() => {
+    navigate(
+      ErrorPath,
+      createErrorLocationState({
+        errorHeaderText: t('We couldn’t confirm your previous transaction'),
+        errorContentText: t(
+          'It may have been sent. Check Activity and the block explorer before you try again.'
+        ),
+        errorPrimaryButtonLabel: t('Close'),
+        errorRedirectPath: RouterPath.Home
+      })
+    );
+  }, [navigate, t]);
 
   const target = useMemo((): ISwapRunTarget | null => {
     if (review == null || activePublicKey == null) {
@@ -489,7 +537,7 @@ export const useSwapSubmit = ({
 
     updateSubmitGuard({ type: 'start', review });
 
-    const { run, previous } = openSwapRun(target, review);
+    const { run, previous } = openSwapRun(target, review, isLedgerAccount);
     runRef.current = run;
 
     try {
@@ -499,28 +547,38 @@ export const useSwapSubmit = ({
         }
 
         setIsWaitingForPreviousRun(true);
-        await previous.settled;
 
-        const isAlreadySent =
-          previous.isSent() && isSameSwapRunTarget(previous.target, target);
+        for (
+          let blocking: ISwapRun | null = previous;
+          blocking != null;
+          blocking = findBlockingRun(run, isLedgerAccount)
+        ) {
+          await blocking.settled;
 
-        // Marked before the cancel check, so a run waiting for this one learns of it too.
-        if (isAlreadySent) {
-          run.markSent();
-        }
-
-        if (run.isCancelled()) {
-          return;
+          if (run.isCancelled()) {
+            return;
+          }
         }
 
         setIsWaitingForPreviousRun(false);
+      }
 
-        if (isAlreadySent) {
-          clearParkedPayload();
+      const unseen = takeUnseenRun(target);
+
+      if (unseen != null) {
+        clearParkedPayload();
+
+        if (unseen.kind === 'sent') {
+          updateSubmitGuard({
+            type: 'outcome',
+            outcome: { kind: 'sent', hash: unseen.hash, isSubmitted: true }
+          });
           onSubmitted();
-
-          return;
+        } else {
+          reportUnconfirmedRun();
         }
+
+        return;
       }
 
       let signer: ICasperSigner;
@@ -572,13 +630,27 @@ export const useSwapSubmit = ({
       const deps: ISwapFlowDeps = {
         network,
         publicKey: activeAccount.publicKey,
-        signer: createCancellableSigner(signer, run.isCancelled),
-        isCancellationError: error =>
-          run.isCancelled() || isLedgerSignatureCancelled(error),
+        signer: createCancellableSigner(
+          signer,
+          run.isCancelled,
+          run.markSigned
+        ),
+        // Core drops the error of a cancelled leg, so a lost broadcast is caught here.
+        isCancellationError: error => {
+          if (!run.isCancelled()) {
+            return isLedgerSignatureCancelled(error);
+          }
+
+          if (run.isAwaitingBroadcast() && !isNodeRejection(error)) {
+            rememberUnseenRun(target, { kind: 'unknown' });
+          }
+
+          return true;
+        },
         supportsTransactionV1,
         dexContractRepository,
         casperTransactionsRepository,
-        transactionStatusRepository,
+        transactionStatusRepository: approvalAwareStatusRepository,
         // Merged into the flow's events$ so device prompts interleave with its progress.
         ...(isLedgerAccount ? { ledgerEvents$: ledger.ledgerEvents$ } : {})
       };
@@ -602,7 +674,7 @@ export const useSwapSubmit = ({
           }
 
           recordOutcome(run, outcome, undefined);
-          applyOutcome(run, outcome);
+          applyOutcome(run, outcome, undefined);
         });
 
         // Awaited so this call spans the flow: a Ledger resume keys off the outstanding action.
@@ -630,8 +702,13 @@ export const useSwapSubmit = ({
             dispatchSwap(event);
           }
 
+          // Core starts the swap leg only once the approval has landed.
+          if (event.type === 'failed' && event.leg === 'swap') {
+            forgetSentApproval(target);
+          }
+
           recordOutcome(run, outcome, pendingApproval?.hash);
-          applyOutcome(run, outcome);
+          applyOutcome(run, outcome, pendingApproval);
         });
 
         await handle.done.catch(() => undefined);
@@ -678,6 +755,7 @@ export const useSwapSubmit = ({
     onLedgerStep,
     onSubmitted,
     recordOutcome,
+    reportUnconfirmedRun,
     review,
     slippage,
     supportsTransactionV1,
@@ -704,6 +782,7 @@ export const useSwapSubmit = ({
     cancelRun,
     flowState,
     isProcessing,
-    isSubmitted
+    isSubmitted,
+    isWaitingForPreviousRun
   };
 };

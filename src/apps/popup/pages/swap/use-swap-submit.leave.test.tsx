@@ -1,3 +1,4 @@
+import { SwapQuoteType } from 'casper-wallet-core';
 import React, { EffectCallback } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -10,6 +11,10 @@ import { ISwapSubmitApi, useSwapSubmit } from './use-swap-submit';
 
 const mockEffects: EffectCallback[] = [];
 let mockIsLedgerAccount: boolean;
+// One account per test, so what the module remembers for one cannot reach another.
+let mockPublicKey = 'pk';
+let mockSupports: string[] = [];
+let testCount = 0;
 const mockSend = jest.fn();
 const mockSign = jest.fn();
 const mockCheckApprovalRequired = jest.fn();
@@ -47,7 +52,11 @@ jest.mock('@background/redux/settings/selectors', () => ({
 }));
 jest.mock('@background/redux/vault/selectors', () => ({
   selectIsActiveAccountFromLedger: () => mockIsLedgerAccount,
-  selectVaultActiveAccount: () => ({ name: 'Account 1', publicKey: 'pk' })
+  selectVaultActiveAccount: () => ({
+    name: 'Account 1',
+    publicKey: mockPublicKey,
+    supports: mockSupports
+  })
 }));
 jest.mock('@background/redux/utils', () => ({
   dispatchToMainStore: jest.fn()
@@ -91,19 +100,32 @@ jest.mock('@libs/layout', () => ({
 }));
 jest.mock('@libs/services/ledger', () => ({ ledger: {} }));
 
-const swapReview = (payAmountRaw = '100') =>
+const swapReview = (
+  payAmountRaw = '100',
+  {
+    payId = 'aa',
+    receiveId = 'bb',
+    receiveAmountRaw = '7',
+    quoteType = SwapQuoteType.ExactIn
+  } = {}
+) =>
   ({
     kind: 'swap',
     trade: {
       firstToken: {
-        id: 'aa',
-        packageHash: 'aa',
+        id: payId,
+        packageHash: payId,
         amountRaw: payAmountRaw,
         decimals: 9
       },
-      secondToken: { id: 'bb', packageHash: 'bb', amountRaw: '7' },
+      // Native CSPR carries the wrapped token's package hash; only `id` differs.
+      secondToken: {
+        id: receiveId,
+        packageHash: 'bb',
+        amountRaw: receiveAmountRaw
+      },
       path: ['aa', 'bb'],
-      quoteType: 1
+      quoteType
     }
   }) as ISwapReviewData;
 const wrapReview = {
@@ -143,11 +165,13 @@ const mountPage = (review: ISwapReviewData): MountedPage => {
 
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>(res => {
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
     resolve = res;
+    reject = rej;
   });
 
-  return { promise, resolve };
+  return { promise, resolve, reject };
 };
 
 const settleAll = () => new Promise(resolve => setImmediate(resolve));
@@ -172,6 +196,8 @@ describe.each([
 ])('leaving a running swap with %s', (_, isLedgerAccount) => {
   beforeEach(() => {
     mockIsLedgerAccount = isLedgerAccount;
+    mockPublicKey = `pk-${++testCount}`;
+    mockSupports = [];
     forgetSentApproval();
     jest.clearAllMocks();
     mockSign.mockReset().mockImplementation(async tx => tx);
@@ -362,6 +388,317 @@ describe.each([
     expect(page.onSubmitted).toHaveBeenCalledTimes(1);
 
     await page.submit();
+    expect(sent()).toEqual(['swap']);
+  });
+
+  it('submits again on the same page after a cancel', async () => {
+    const page = mountPage(swapReview());
+    void page.submit();
+    await settleAll();
+    page.cancelRun();
+
+    await page.submit();
+
+    expect(sent()).toEqual(['approval', 'swap']);
+    expect(page.onSubmitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries over an approval that was still being sent', async () => {
+    mockWaitForTransaction.mockReset().mockResolvedValue({ status: 'success' });
+    const broadcast = deferred<string>();
+    mockSend.mockReturnValueOnce(broadcast.promise);
+    await leaveWhileApproving();
+    const secondRun = mountPage(swapReview()).submit();
+
+    broadcast.resolve('approval-hash');
+    await secondRun;
+
+    expect(sent()).toEqual(['approval', 'swap']);
+    expect(recordedHashes()).toEqual(['approval-hash', 'swap-hash']);
+  });
+
+  /** Confirms a swap, leaves while it is broadcasting and returns the broadcast. */
+  const leaveWhileBroadcasting = async (review = swapReview()) => {
+    mockCheckApprovalRequired.mockResolvedValue(false);
+    const broadcast = deferred<string>();
+    mockSend.mockReturnValueOnce(broadcast.promise);
+
+    const page = mountPage(review);
+    void page.submit();
+    await settleAll();
+    page.leave();
+
+    return broadcast;
+  };
+
+  /** Confirms a swap and leaves while its approval is still landing. */
+  const leaveWhileApproving = async (review = swapReview()) => {
+    const page = mountPage(review);
+    void page.submit();
+    await settleAll();
+    page.leave();
+    await settleAll();
+  };
+
+  const expectUnconfirmedError = () =>
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/error',
+      expect.objectContaining({
+        errorContentText: expect.stringContaining('block explorer')
+      })
+    );
+
+  it('shows the unseen success once instead of sending again', async () => {
+    const broadcast = await leaveWhileBroadcasting();
+    broadcast.resolve('late-hash');
+    await settleAll();
+
+    const second = mountPage(swapReview());
+    await second.submit();
+
+    expect(sent()).toEqual(['swap']);
+    expect(second.onSubmitted).toHaveBeenCalledTimes(1);
+
+    await second.submit();
+    expect(sent()).toEqual(['swap']);
+
+    await mountPage(swapReview()).submit();
+    expect(sent()).toEqual(['swap', 'swap']);
+  });
+
+  it('sends nothing when a waiting confirm cannot know whether the swap went out', async () => {
+    const broadcast = await leaveWhileBroadcasting();
+    const second = mountPage(swapReview());
+    const secondRun = second.submit();
+
+    broadcast.reject(new Error('socket hang up'));
+    await secondRun;
+
+    expect(sent()).toEqual(['swap']);
+    expect(second.onSubmitted).not.toHaveBeenCalled();
+    expectUnconfirmedError();
+  });
+
+  it('sends nothing on a later confirm after a lost broadcast response', async () => {
+    const broadcast = await leaveWhileBroadcasting();
+    broadcast.reject(new Error('socket hang up'));
+    await settleAll();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['swap']);
+    expectUnconfirmedError();
+  });
+
+  it('pays for no second approval when the first response is lost', async () => {
+    const broadcast = deferred<string>();
+    mockSend.mockReturnValueOnce(broadcast.promise);
+    await leaveWhileApproving();
+    broadcast.reject(new Error('socket hang up'));
+    await settleAll();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval']);
+    expectUnconfirmedError();
+  });
+
+  it('sends again after the node rejected the abandoned swap', async () => {
+    const broadcast = await leaveWhileBroadcasting();
+    broadcast.reject(
+      Object.assign(new Error('invalid transaction'), { code: -32016 })
+    );
+    await settleAll();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['swap', 'swap']);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the unseen swap across a confirm of another one', async () => {
+    const broadcast = await leaveWhileBroadcasting();
+    const other = mountPage(swapReview('200'));
+    void other.submit();
+    other.leave();
+    const third = mountPage(swapReview());
+    const thirdRun = third.submit();
+
+    broadcast.resolve('late-hash');
+    await thirdRun;
+
+    expect(sent()).toEqual(['swap']);
+    expect(third.onSubmitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a landing approval across a wrap', async () => {
+    await leaveWhileApproving();
+    await mountPage(wrapReview).submit();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval', 'wrap', 'swap']);
+  });
+
+  it('keeps a landing approval when the allowance check fails once', async () => {
+    await leaveWhileApproving();
+    mockCheckApprovalRequired.mockRejectedValueOnce(new Error('rpc down'));
+    await mountPage(swapReview()).submit();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval', 'swap']);
+  });
+
+  it('keeps a landing approval when another token is approved', async () => {
+    mockWaitForTransaction
+      .mockReset()
+      .mockImplementationOnce(waitUntilAborted)
+      .mockImplementationOnce(waitUntilAborted)
+      .mockResolvedValue({ status: 'success' });
+    await leaveWhileApproving();
+    await leaveWhileApproving(swapReview('100', { payId: 'cc' }));
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval', 'approval', 'swap']);
+  });
+
+  it('pays for a new approval once the first one failed on chain', async () => {
+    mockWaitForTransaction
+      .mockReset()
+      .mockImplementationOnce(waitUntilAborted)
+      .mockResolvedValueOnce({ status: 'failure' })
+      .mockResolvedValue({ status: 'success' });
+    await leaveWhileApproving();
+    await mountPage(swapReview()).submit();
+
+    await mountPage(swapReview()).submit();
+
+    expect(sent()).toEqual(['approval', 'approval', 'swap']);
+  });
+
+  const exactOut = (payAmountRaw: string) =>
+    swapReview(payAmountRaw, { quoteType: SwapQuoteType.ExactOut });
+
+  it('reuses the approval when the same receive amount is requoted', async () => {
+    await leaveWhileApproving(exactOut('100'));
+
+    await mountPage(exactOut('101')).submit();
+
+    expect(sent()).toEqual(['approval', 'swap']);
+  });
+
+  it('approves again when the requoted pay amount outgrows the approval', async () => {
+    await leaveWhileApproving(exactOut('100'));
+
+    await mountPage(exactOut('200')).submit();
+
+    expect(sent()).toEqual(['approval', 'approval', 'swap']);
+  });
+
+  it('does not send a requoted receive amount twice', async () => {
+    const broadcast = await leaveWhileBroadcasting(exactOut('100'));
+    const secondRun = mountPage(exactOut('101')).submit();
+
+    broadcast.resolve('late-hash');
+    await secondRun;
+
+    expect(sent()).toEqual(['swap']);
+  });
+
+  it('sends a swap that receives CSPR instead of WCSPR', async () => {
+    const broadcast = await leaveWhileBroadcasting(
+      swapReview('100', { receiveId: 'cspr' })
+    );
+    const second = mountPage(swapReview());
+    const secondRun = second.submit();
+
+    broadcast.resolve('late-hash');
+    await secondRun;
+
+    expect(sent()).toEqual(['swap', 'swap']);
+  });
+
+  it('keeps the kind of hash a carried approval was sent as', async () => {
+    mockWaitForTransaction
+      .mockReset()
+      .mockImplementationOnce(waitUntilAborted)
+      .mockImplementationOnce(waitUntilAborted)
+      .mockResolvedValue({ status: 'success' });
+    await leaveWhileApproving();
+    mockSupports = ['sign-transactionv1'];
+    await leaveWhileApproving();
+    await mountPage(swapReview()).submit();
+
+    const carried = mockWaitForTransaction.mock.calls
+      .slice(1, 3)
+      .map(([{ isDeploy }]) => isDeploy);
+    expect(carried).toEqual([isLedgerAccount, isLedgerAccount]);
+  });
+});
+
+describe('a confirm behind an unanswered Ledger prompt', () => {
+  beforeEach(() => {
+    mockPublicKey = `pk-${++testCount}`;
+    forgetSentApproval();
+    jest.clearAllMocks();
+    mockSign.mockReset().mockImplementation(async tx => tx);
+    mockSend.mockReset().mockImplementation(async kind => `${kind}-hash`);
+    mockCheckApprovalRequired.mockReset().mockResolvedValue(false);
+    mockFetchSecretKey.mockReset().mockResolvedValue('secret');
+  });
+
+  /** Confirms a swap on the device and leaves before anyone answers the prompt. */
+  const leaveLedgerPrompt = async () => {
+    const signature = deferred<unknown>();
+    mockSign.mockReturnValueOnce(signature.promise);
+    mockIsLedgerAccount = true;
+
+    const page = mountPage(swapReview());
+    void page.submit();
+    await settleAll();
+    page.leave();
+
+    return signature;
+  };
+
+  it('sends a software-key swap without waiting for the device', async () => {
+    const signature = await leaveLedgerPrompt();
+
+    mockIsLedgerAccount = false;
+    const second = mountPage(swapReview());
+    void second.submit();
+    await settleAll();
+
+    expect(sent()).toEqual(['swap']);
+    expect(second.onSubmitted).toHaveBeenCalledTimes(1);
+
+    signature.resolve('signed');
+    await settleAll();
+    expect(sent()).toEqual(['swap']);
+  });
+
+  it.each([
+    ['at once', false],
+    ['after a software-key swap went around it', true]
+  ])('keeps a Ledger swap waiting %s', async (_, isSoftwareSwapBetween) => {
+    const signature = await leaveLedgerPrompt();
+
+    if (isSoftwareSwapBetween) {
+      mockIsLedgerAccount = false;
+      await mountPage(swapReview('200')).submit();
+      mockSend.mockClear();
+      mockIsLedgerAccount = true;
+    }
+
+    const second = mountPage(swapReview());
+    const secondRun = second.submit();
+    await settleAll();
+    expect(sent()).toEqual([]);
+
+    signature.resolve('signed');
+    await secondRun;
     expect(sent()).toEqual(['swap']);
   });
 });

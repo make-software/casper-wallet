@@ -1,3 +1,4 @@
+import { LedgerSubmitResume } from 'casper-wallet-core';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -6,11 +7,7 @@ import { useLedger } from './use-ledger';
 let mockIsConnected: boolean;
 const mockConnect = jest.fn();
 const mockGetPreferredTransport = jest.fn();
-const mockSubmitResume = {
-  issued: jest.fn(() => jest.fn()),
-  awaitingConnect: jest.fn(),
-  dropped: jest.fn()
-};
+let mockSubmitResume: jest.Mocked<LedgerSubmitResume>;
 
 jest.mock('casper-wallet-core', () => ({
   ...jest.requireActual('casper-wallet-core'),
@@ -37,6 +34,23 @@ jest.mock('@libs/services/ledger', () => ({
     connect: () => mockConnect()
   }
 }));
+
+// The real core state machine behind spies, so a test can read whether a submit is still armed.
+const createSpiedSubmitResume = (): jest.Mocked<LedgerSubmitResume> => {
+  const real = jest
+    .requireActual<typeof import('casper-wallet-core')>('casper-wallet-core')
+    .createLedgerSubmitResume();
+
+  return {
+    issued: jest.fn(real.issued),
+    awaitingConnect: jest.fn(real.awaitingConnect),
+    deviceLeft: jest.fn(real.deviceLeft),
+    outcomeReported: jest.fn(real.outcomeReported),
+    dropped: jest.fn(real.dropped),
+    shouldResume: jest.fn(real.shouldResume),
+    resumed: jest.fn(real.resumed)
+  };
+};
 
 const renderHook = (beforeLedgerActionCb: () => Promise<void>) => {
   const ledgerAction = jest.fn(async () => undefined);
@@ -65,6 +79,7 @@ const deferred = <T,>() => {
 describe('useLedger submit cancelled while it is being prepared', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSubmitResume = createSpiedSubmitResume();
     mockGetPreferredTransport.mockReset().mockResolvedValue('USB');
     mockConnect.mockReset().mockResolvedValue(undefined);
     global.document = { location: { search: '' } } as Document;
@@ -92,6 +107,21 @@ describe('useLedger submit cancelled while it is being prepared', () => {
     }
   );
 
+  it('does not reach the callback when cancelled while the transport is picked', async () => {
+    mockIsConnected = false;
+    const transport = deferred<string | undefined>();
+    mockGetPreferredTransport.mockReturnValueOnce(transport.promise);
+    const beforeLedgerActionCb = jest.fn(async () => undefined);
+    const hook = renderHook(beforeLedgerActionCb);
+
+    const press = hook.makeSubmitLedgerAction()();
+    hook.cancelPendingLedgerAction();
+    transport.resolve(undefined);
+    await press;
+
+    expect(beforeLedgerActionCb).not.toHaveBeenCalled();
+  });
+
   it('does not connect when cancelled while the transport is checked', async () => {
     mockIsConnected = false;
     const transport = deferred<string>();
@@ -117,6 +147,17 @@ describe('useLedger submit cancelled while it is being prepared', () => {
     await hook.makeSubmitLedgerAction('USB')();
 
     expect(hook.ledgerAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('disarms a submit waiting for the device', async () => {
+    mockIsConnected = false;
+    const hook = renderHook(async () => undefined);
+    await hook.makeSubmitLedgerAction('USB')();
+    expect(mockSubmitResume.shouldResume()).toBe(true);
+
+    hook.cancelPendingLedgerAction();
+
+    expect(mockSubmitResume.shouldResume()).toBe(false);
   });
 
   it('connects and arms a press that was not cancelled', async () => {

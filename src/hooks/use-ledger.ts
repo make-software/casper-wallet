@@ -130,6 +130,10 @@ export const useLedger = ({
       selectedTransportRef.current = await getPreferredTransport();
     }
 
+    if (isCancelled()) {
+      return;
+    }
+
     if (transport) {
       selectedTransportRef.current = transport;
     }

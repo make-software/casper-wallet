@@ -31,6 +31,7 @@ import {
   HeaderPopup,
   HeaderSubmenuBarNavLink,
   NavLinkTokenBalance,
+  ParagraphContainer,
   PopupLayout,
   SpacingSize,
   VerticalSpaceContainer
@@ -117,7 +118,8 @@ export const SwapPage = () => {
     cancelRun,
     flowState,
     isProcessing,
-    isSubmitted
+    isSubmitted,
+    isWaitingForPreviousRun
   } = useSwapSubmit({
     review,
     onSubmitted: () => setSwapStep(SwapSteps.Success),
@@ -197,6 +199,14 @@ export const SwapPage = () => {
     }
   };
 
+  const waitingMessage = isWaitingForPreviousRun && (
+    <CenteredFlexRow>
+      <Typography type="captionRegular">
+        <Trans t={t}>Waiting for your previous transaction to finish</Trans>
+      </Typography>
+    </CenteredFlexRow>
+  );
+
   const formStep = (
     <FormStep
       swapDependencies={swapDependencies}
@@ -220,7 +230,14 @@ export const SwapPage = () => {
     // Driven by the hook, not `flowState.ledgerEvent`: a locked device is reported before any
     // flow runner exists.
     [SwapSteps.ConfirmWithLedger]: (
-      <LedgerEventView event={ledgerEventStatusToRender} />
+      <>
+        {waitingMessage && (
+          <ParagraphContainer top={SpacingSize.XL}>
+            {waitingMessage}
+          </ParagraphContainer>
+        )}
+        <LedgerEventView event={ledgerEventStatusToRender} />
+      </>
     ),
     [SwapSteps.Success]: (
       <TransferSuccessScreen headerText={labels.successTitle} />
@@ -290,6 +307,11 @@ export const SwapPage = () => {
             <Trans t={t}>{labels.confirmTitle}</Trans>
           )}
         </Button>
+        {waitingMessage && (
+          <VerticalSpaceContainer top={SpacingSize.Medium}>
+            {waitingMessage}
+          </VerticalSpaceContainer>
+        )}
       </ConfirmButtonContainer>
     ),
     [SwapSteps.ConfirmWithLedger]: ledgerFooterButton ? (

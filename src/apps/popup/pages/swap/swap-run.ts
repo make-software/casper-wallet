@@ -1,7 +1,9 @@
 import {
   CasperNetwork,
   ICasperSigner,
-  WrapDirection
+  WrapDirection,
+  calculateApprovalAmount,
+  calculateMaxAmountWithSlippage
 } from 'casper-wallet-core';
 
 import { SwapTerms, isSameSwapTerms } from './swap-repark';
@@ -23,6 +25,10 @@ export interface ISentApproval {
   isDeploy: boolean;
 }
 
+/** How a swap or wrap the user left ended, as far as no page has told them. */
+export type UnseenRunOutcome =
+  { kind: 'sent'; hash: string } | { kind: 'unknown' };
+
 export interface ISwapRun {
   readonly target: ISwapRunTarget;
   /** The review the run was started for. */
@@ -35,15 +41,21 @@ export interface ISwapRun {
   isCancelled: () => boolean;
   /** `stop` runs on cancel, at once when the run is already cancelled. */
   onCancel: (stop: () => void) => void;
-  markSent: () => void;
-  /** Whether the swap or wrap itself, not just its approval, went out. */
-  isSent: () => boolean;
+  /** A signature was released, so the node may get the transaction. */
+  markSigned: () => void;
+  /** The node took the signed transaction. */
+  markBroadcast: () => void;
+  isAwaitingBroadcast: () => boolean;
+  /** Stays true once any leg was signed. */
+  hasSigned: () => boolean;
 }
 
 // Module scope outlives the swap page and dies with the popup document, as the runs do.
-let latestRun: ISwapRun | null = null;
-let sentApproval: { target: ISwapRunTarget; approval: ISentApproval } | null =
-  null;
+// Oldest first.
+let openRuns: ISwapRun[] = [];
+// At most one per allowance: a later approval replaces the earlier one on chain.
+let sentApprovals: { target: ISwapRunTarget; approval: ISentApproval }[] = [];
+let unseenRuns: { target: ISwapRunTarget; outcome: UnseenRunOutcome }[] = [];
 
 export const isSameSwapRunTarget = (
   a: ISwapRunTarget,
@@ -65,14 +77,36 @@ export const isSameSwapRunTarget = (
   );
 };
 
-/** Registers a run. `previous` is one that may still send, so the caller must wait for it. */
+// Cancelled before any signature, so it can broadcast nothing; the device may still show its prompt.
+const isAbandoned = (run: ISwapRun): boolean =>
+  run.isCancelled() && !run.hasSigned();
+
+/**
+ * The run `run` must wait for before it sends: one that may still send, or for a `usesDevice`
+ * run also one that may still hold the device.
+ */
+export const findBlockingRun = (
+  run: ISwapRun,
+  usesDevice: boolean
+): ISwapRun | null => {
+  const index = openRuns.indexOf(run);
+  const earlier = index < 0 ? openRuns : openRuns.slice(0, index);
+
+  return (
+    [...earlier].reverse().find(other => usesDevice || !isAbandoned(other)) ??
+    null
+  );
+};
+
+/** Registers a run. `previous` is what `findBlockingRun` says the caller must wait for. */
 export const openSwapRun = (
   target: ISwapRunTarget,
-  review: ISwapReviewData
+  review: ISwapReviewData,
+  usesDevice = false
 ): { run: ISwapRun; previous: ISwapRun | null } => {
-  const previous = latestRun;
   let isCancelled = false;
-  let isSent = false;
+  let hasSigned = false;
+  let isAwaitingBroadcast = false;
   let stopRun: (() => void) | null = null;
   let resolveSettled: () => void = () => undefined;
   const settled = new Promise<void>(resolve => {
@@ -84,8 +118,13 @@ export const openSwapRun = (
     review,
     settled,
     settle: () => {
-      if (latestRun === run) {
-        latestRun = null;
+      const index = openRuns.indexOf(run);
+
+      // A run sends only after what it waited for is done; one it skipped may hold the device.
+      if (index >= 0) {
+        openRuns = openRuns.filter(
+          (other, i) => i > index || (i < index && isAbandoned(other))
+        );
       }
 
       resolveSettled();
@@ -102,38 +141,93 @@ export const openSwapRun = (
         stop();
       }
     },
-    markSent: () => {
-      isSent = true;
+    markSigned: () => {
+      hasSigned = true;
+      isAwaitingBroadcast = true;
     },
-    isSent: () => isSent
+    markBroadcast: () => {
+      isAwaitingBroadcast = false;
+    },
+    isAwaitingBroadcast: () => isAwaitingBroadcast,
+    hasSigned: () => hasSigned
   };
 
-  latestRun = run;
+  openRuns.push(run);
 
-  return { run, previous };
+  return { run, previous: findBlockingRun(run, usesDevice) };
 };
+
+const isSameAllowance = (a: ISwapRunTarget, b: ISwapRunTarget): boolean =>
+  a.publicKey === b.publicKey &&
+  a.network === b.network &&
+  a.trade.kind === 'swap' &&
+  b.trade.kind === 'swap' &&
+  a.trade.trade.firstToken.id === b.trade.trade.firstToken.id;
+
+// Both as core computes them for the allowance check and the approval.
+const requiredAmount = ({ trade }: ISwapRunTarget): string =>
+  trade.kind === 'swap'
+    ? calculateMaxAmountWithSlippage(
+        trade.trade.firstToken.amountRaw,
+        trade.slippage
+      )
+    : '0';
+
+const coversAmount = (approved: ISwapRunTarget, next: ISwapRunTarget) =>
+  BigInt(requiredAmount(next)) <=
+  BigInt(calculateApprovalAmount(requiredAmount(approved)));
 
 export const rememberSentApproval = (
   target: ISwapRunTarget,
   approval: ISentApproval
 ): void => {
-  sentApproval = { target, approval };
+  forgetSentApproval(target);
+  sentApprovals.push({ target, approval });
 };
 
 /** The approval a new attempt at `target` must wait for instead of paying for a second one. */
 export const recallSentApproval = (
   target: ISwapRunTarget
 ): ISentApproval | undefined =>
-  sentApproval != null && isSameSwapRunTarget(sentApproval.target, target)
-    ? sentApproval.approval
-    : undefined;
+  sentApprovals.find(
+    entry =>
+      isSameSwapRunTarget(entry.target, target) &&
+      coversAmount(entry.target, target)
+  )?.approval;
 
 /**
  * Must run whenever a swap goes out: it spends the allowance, and waiting for the same approval
- * again would send the next swap without one.
+ * again would send the next swap without one. Without a `target`, forgets every approval.
  */
-export const forgetSentApproval = (): void => {
-  sentApproval = null;
+export const forgetSentApproval = (target?: ISwapRunTarget): void => {
+  sentApprovals =
+    target == null
+      ? []
+      : sentApprovals.filter(entry => !isSameAllowance(entry.target, target));
+};
+
+export const forgetFailedApproval = (hash: string): void => {
+  sentApprovals = sentApprovals.filter(entry => entry.approval.hash !== hash);
+};
+
+/** Takes the record out: the user is told about a run once. */
+export const takeUnseenRun = (
+  target: ISwapRunTarget
+): UnseenRunOutcome | undefined => {
+  const found = unseenRuns.find(entry =>
+    isSameSwapRunTarget(entry.target, target)
+  );
+  unseenRuns = unseenRuns.filter(entry => entry !== found);
+
+  return found?.outcome;
+};
+
+export const rememberUnseenRun = (
+  target: ISwapRunTarget,
+  outcome: UnseenRunOutcome
+): void => {
+  takeUnseenRun(target);
+  unseenRuns.push({ target, outcome });
 };
 
 /**
@@ -142,7 +236,8 @@ export const forgetSentApproval = (): void => {
  */
 export const createCancellableSigner = (
   signer: ICasperSigner,
-  isCancelled: () => boolean
+  isCancelled: () => boolean,
+  onSigned?: () => void
 ): ICasperSigner => {
   const unlessCancelled = async <T>(sign: () => Promise<T>): Promise<T> => {
     const refuseIfCancelled = () => {
@@ -154,6 +249,7 @@ export const createCancellableSigner = (
     refuseIfCancelled();
     const signed = await sign();
     refuseIfCancelled();
+    onSigned?.();
 
     return signed;
   };

@@ -1,3 +1,5 @@
+import { SwapQuoteType } from 'casper-wallet-core';
+
 import { SwapFlowOutcome } from './flow-events';
 import { ILedgerSwapPayload } from './ledger-trade';
 
@@ -6,15 +8,24 @@ type ParkedSwap = Extract<ILedgerSwapPayload, { kind: 'swap' }>;
 /** What decides whether an approval already sent still covers a swap. */
 export type SwapTerms = Pick<ParkedSwap, 'trade' | 'slippage'>;
 
+/** The amount the user typed: the other one follows the quote and moves with every requote. */
+const typedAmountRaw = ({ trade }: SwapTerms): string =>
+  trade.quoteType === SwapQuoteType.ExactOut
+    ? trade.secondToken.amountRaw
+    : trade.firstToken.amountRaw;
+
 /**
- * Whether an approval sent for `a` covers `b`. The quoted receive amount and the route are left
- * out: they move with every requote, and an approval covers neither.
+ * Whether `a` and `b` ask for the same swap. Native CSPR carries WCSPR's package hash, so the
+ * tokens are told apart by `id` too.
  */
 export const isSameSwapTerms = (a: SwapTerms, b: SwapTerms): boolean =>
   a.slippage === b.slippage &&
+  a.trade.quoteType === b.trade.quoteType &&
+  a.trade.firstToken.id === b.trade.firstToken.id &&
   a.trade.firstToken.packageHash === b.trade.firstToken.packageHash &&
-  a.trade.firstToken.amountRaw === b.trade.firstToken.amountRaw &&
-  a.trade.secondToken.packageHash === b.trade.secondToken.packageHash;
+  a.trade.secondToken.id === b.trade.secondToken.id &&
+  a.trade.secondToken.packageHash === b.trade.secondToken.packageHash &&
+  typedAmountRaw(a) === typedAmountRaw(b);
 
 /** Whether what is parked is the swap `terms` describe. */
 export const isParkedFor = (
