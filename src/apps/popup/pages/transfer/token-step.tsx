@@ -8,11 +8,13 @@ import { TokenType, useCasperToken } from '@hooks/use-casper-token';
 import {
   ContentContainer,
   ParagraphContainer,
-  SpacingSize
+  SpacingSize,
+  VerticalSpaceContainer
 } from '@libs/layout';
 import { useFetchCep18Tokens } from '@libs/services/cep18-service';
 import {
   ActiveAccountPlate,
+  Error,
   List,
   Modal,
   ModalSwitcher,
@@ -21,18 +23,17 @@ import {
 
 import { TokenRow } from './components/token-row';
 import { TokenSwitcherRow } from './components/token-swticher-row';
+import { getTransferTarget } from './transfer-transactions';
 
 interface TokenStepProps {
   setSelectedToken: React.Dispatch<
     React.SetStateAction<TokenType | null | undefined>
   >;
-  setIsErc20Transfer: (value: React.SetStateAction<boolean>) => void;
   selectedToken: TokenType | null | undefined;
 }
 
 export const TokenStep = ({
   setSelectedToken,
-  setIsErc20Transfer,
   selectedToken
 }: TokenStepProps) => {
   const [tokenList, setTokenList] = useState<TokenType[]>([]);
@@ -97,7 +98,7 @@ export const TokenStep = ({
             <List
               rows={tokenList}
               renderRow={token => {
-                const isSelected = token.name === selectedToken?.name;
+                const isSelected = token.id === selectedToken?.id;
 
                 return (
                   <TokenRow
@@ -105,11 +106,6 @@ export const TokenStep = ({
                     isSelected={isSelected}
                     handleSelect={e => {
                       setSelectedToken(token);
-                      if (token.name === 'Casper') {
-                        setIsErc20Transfer(false);
-                      } else {
-                        setIsErc20Transfer(true);
-                      }
                       closeModal(e);
                     }}
                   />
@@ -127,6 +123,15 @@ export const TokenStep = ({
           />
         )}
       />
+
+      {selectedToken && !getTransferTarget(selectedToken) && (
+        <VerticalSpaceContainer top={SpacingSize.XL}>
+          <Error
+            header="This token can't be sent"
+            description="The wallet couldn't identify this token's contract. Choose another token."
+          />
+        </VerticalSpaceContainer>
+      )}
 
       <ActiveAccountPlate
         label="From"

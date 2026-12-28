@@ -1,6 +1,7 @@
 import { SupportedMarketDataProviders } from 'casper-wallet-core';
 import { useEffect, useState } from 'react';
 
+import { NATIVE_CSPR_TOKEN_ID } from '@libs/entities/Token';
 import { useFetchWalletBalance } from '@libs/services/balance-service';
 
 export type TokenType = {
@@ -26,7 +27,7 @@ export const useCasperToken = () => {
 
   useEffect(() => {
     setCasperToken({
-      id: 'Casper',
+      id: NATIVE_CSPR_TOKEN_ID,
       contractPackageHash: undefined,
       name: 'Casper',
       amount: accountBalance.liquidFormattedDecimalBalance || '-',

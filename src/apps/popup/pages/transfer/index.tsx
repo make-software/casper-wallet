@@ -1,8 +1,4 @@
 import { Deploy, Transaction } from 'casper-js-sdk';
-import {
-  buildCep18TransferTransactions,
-  buildCsprTransferTransactions
-} from 'casper-wallet-core';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -78,12 +74,16 @@ import {
   Typography,
   renderLedgerFooter
 } from '@libs/ui/components';
-import { CSPRtoMotes, motesToCSPR, multiplyErc20Balance } from '@libs/ui/utils';
+import { motesToCSPR } from '@libs/ui/utils';
 
 import { AmountStep } from './amount-step';
 import { ConfirmStep } from './confirm-step';
 import { RecipientStep } from './recipient-step';
 import { TokenStep } from './token-step';
+import {
+  buildTransferTransactions,
+  getTransferTarget
+} from './transfer-transactions';
 import { TransactionSteps } from './utils';
 
 const ScrollContainer = styled(VerticalSpaceContainer)<{
@@ -114,8 +114,9 @@ export const TransferPage = () => {
   const { changeActiveAccountSupportsWithEvent } = useAccountManager();
   const { setActiveHomeTab } = useHomeTab();
 
-  const [isErc20Transfer, setIsErc20Transfer] = useState<boolean>(false);
   const [selectedToken, setSelectedToken] = useState<TokenType | null>();
+  const transferTarget = getTransferTarget(selectedToken);
+  const isErc20Transfer = transferTarget?.kind === 'cep18';
   const [recipientName, setRecipientName] = useState('');
   const [recipientPublicKey, setRecipientPublicKey] = useState('');
   const [amount, setAmount] = useState('');
@@ -143,23 +144,11 @@ export const TransferPage = () => {
   const casperToken = useCasperToken();
 
   useEffect(() => {
-    const tokenData = location?.state?.tokenData;
-
     if (selectedToken) {
       return;
     }
 
-    if (tokenData) {
-      if (tokenData.name === 'Casper') {
-        setIsErc20Transfer(false);
-      } else {
-        setIsErc20Transfer(true);
-      }
-      setSelectedToken(tokenData);
-    } else {
-      setIsErc20Transfer(false);
-      setSelectedToken(casperToken);
-    }
+    setSelectedToken(location?.state?.tokenData ?? casperToken);
   }, [casperToken, location?.state?.tokenData, selectedToken]);
 
   useEffect(() => {
@@ -240,55 +229,29 @@ export const TransferPage = () => {
 
       const timestamp = await getDateForDeploy(network);
 
-      if (isErc20Transfer && selectedToken?.contractPackageHash) {
-        const { transaction, fallbackDeploy } = buildCep18TransferTransactions(
-          {
-            network,
-            contractPackageHash: selectedToken.contractPackageHash,
-            paymentAmountMotes: CSPRtoMotes(paymentAmount),
-            recipientPublicKeyHex: recipientPublicKey,
-            senderPublicKeyHex: activeAccount.publicKey,
-            transferAmountMotes:
-              multiplyErc20Balance(amount, selectedToken?.decimals ?? 0) ?? '0',
-            timestamp
-          },
-          casperNetworkApiVersion
-        );
+      const { transaction, fallbackDeploy } = buildTransferTransactions(
+        {
+          token: selectedToken,
+          network,
+          senderPublicKeyHex: activeAccount.publicKey,
+          recipientPublicKeyHex: recipientPublicKey,
+          amount,
+          paymentAmount,
+          memo: transferIdMemo,
+          timestamp
+        },
+        casperNetworkApiVersion
+      );
 
-        const signedTx = await signTx(
-          transaction,
-          KEYS,
-          activeAccount,
-          fallbackDeploy,
-          changeActiveAccountSupportsWithEvent
-        );
+      const signedTx = await signTx(
+        transaction,
+        KEYS,
+        activeAccount,
+        fallbackDeploy,
+        changeActiveAccountSupportsWithEvent
+      );
 
-        sendTx(signedTx);
-      } else {
-        const memoForTransfer = transferIdMemo || Date.now().toString();
-
-        const { transaction, fallbackDeploy } = buildCsprTransferTransactions(
-          {
-            network,
-            memo: memoForTransfer,
-            recipientPublicKeyHex: recipientPublicKey,
-            senderPublicKeyHex: activeAccount.publicKey,
-            transferAmountMotes: CSPRtoMotes(amount),
-            timestamp
-          },
-          casperNetworkApiVersion
-        );
-
-        const signedTx = await signTx(
-          transaction,
-          KEYS,
-          activeAccount,
-          fallbackDeploy,
-          changeActiveAccountSupportsWithEvent
-        );
-
-        sendTx(signedTx);
-      }
+      sendTx(signedTx);
     } catch (error) {
       // The Ledger views render their own failures, and the hook that runs this handler for
       // a Ledger account swallows what it throws — so this must leave by the same door.
@@ -323,60 +286,31 @@ export const TransferPage = () => {
     const timestamp = await getDateForDeploy(network);
 
     if (activeAccount?.hardware === HardwareWalletType.Ledger) {
-      if (isErc20Transfer && selectedToken?.contractPackageHash) {
-        const { transaction, fallbackDeploy } = buildCep18TransferTransactions(
-          {
-            network,
-            contractPackageHash: selectedToken.contractPackageHash,
-            paymentAmountMotes: CSPRtoMotes(paymentAmount),
-            recipientPublicKeyHex: recipientPublicKey,
-            senderPublicKeyHex: activeAccount.publicKey,
-            transferAmountMotes:
-              multiplyErc20Balance(amount, selectedToken?.decimals ?? 0) ?? '0',
-            timestamp
-          },
-          casperNetworkApiVersion
-        );
+      const { transaction, fallbackDeploy } = buildTransferTransactions(
+        {
+          token: selectedToken,
+          network,
+          senderPublicKeyHex: activeAccount.publicKey,
+          recipientPublicKeyHex: recipientPublicKey,
+          amount,
+          paymentAmount,
+          memo: transferIdMemo,
+          timestamp
+        },
+        casperNetworkApiVersion
+      );
 
-        await Promise.all([
-          dispatchToMainStore(
-            ledgerTransactionChanged(JSON.stringify(transaction.toJSON()))
-          ),
-          dispatchToMainStore(
-            ledgerDeployChanged(JSON.stringify(Deploy.toJSON(fallbackDeploy)))
-          ),
-          dispatchToMainStore(
-            ledgerRecipientToSaveOnSuccessChanged(recipientPublicKey)
-          )
-        ]);
-      } else {
-        const motesAmount = CSPRtoMotes(amount);
-        const memoForTransfer = transferIdMemo || Date.now().toString();
-
-        const { transaction, fallbackDeploy } = buildCsprTransferTransactions(
-          {
-            network,
-            memo: memoForTransfer,
-            recipientPublicKeyHex: recipientPublicKey,
-            senderPublicKeyHex: activeAccount.publicKey,
-            transferAmountMotes: motesAmount,
-            timestamp
-          },
-          casperNetworkApiVersion
-        );
-
-        await Promise.all([
-          dispatchToMainStore(
-            ledgerTransactionChanged(JSON.stringify(transaction.toJSON()))
-          ),
-          dispatchToMainStore(
-            ledgerDeployChanged(JSON.stringify(Deploy.toJSON(fallbackDeploy)))
-          ),
-          dispatchToMainStore(
-            ledgerRecipientToSaveOnSuccessChanged(recipientPublicKey)
-          )
-        ]);
-      }
+      await Promise.all([
+        dispatchToMainStore(
+          ledgerTransactionChanged(JSON.stringify(transaction.toJSON()))
+        ),
+        dispatchToMainStore(
+          ledgerDeployChanged(JSON.stringify(Deploy.toJSON(fallbackDeploy)))
+        ),
+        dispatchToMainStore(
+          ledgerRecipientToSaveOnSuccessChanged(recipientPublicKey)
+        )
+      ]);
     }
   };
 
@@ -393,7 +327,6 @@ export const TransferPage = () => {
     [TransactionSteps.Token]: (
       <TokenStep
         setSelectedToken={setSelectedToken}
-        setIsErc20Transfer={setIsErc20Transfer}
         selectedToken={selectedToken}
       />
     ),
@@ -494,6 +427,7 @@ export const TransferPage = () => {
         <Button
           color="primaryBlue"
           type="button"
+          disabled={!transferTarget}
           onClick={() => {
             setTransferStep(TransactionSteps.Recipient);
           }}
