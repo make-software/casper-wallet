@@ -57,8 +57,33 @@ describe('formatCep18Tokens', () => {
     ['Cas\u200Bper', 'Casper (CEP-18)'],
     // a direction override would otherwise render the mark backwards
     ['CSPR\u202E', 'CSPR (CEP-18)'],
+    ['CSPR\u2800', 'CSPR (CEP-18)'],
     ['\uFF23\uFF33\uFF30\uFF32', '\uFF23\uFF33\uFF30\uFF32 (CEP-18)']
   ])('marks %j, which reads as native CSPR', (label, shown) => {
+    expect(format({ name: label, symbol: label })).toMatchObject({
+      name: shown,
+      symbol: shown
+    });
+  });
+
+  it.each([
+    ['\u202ERPSC', 'RPSC'],
+    ['\u202Erepsac', 'repsac'],
+    ...[
+      '\u061C',
+      '\u200E',
+      '\u200F',
+      '\u202A',
+      '\u202B',
+      '\u202C',
+      '\u202D',
+      '\u202E',
+      '\u2066',
+      '\u2067',
+      '\u2068',
+      '\u2069'
+    ].map(control => [`A${control}BC`, 'ABC'])
+  ])('shows %j without its direction controls', (label, shown) => {
     expect(format({ name: label, symbol: label })).toMatchObject({
       name: shown,
       symbol: shown
