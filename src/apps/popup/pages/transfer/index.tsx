@@ -44,6 +44,7 @@ import { useLedger } from '@hooks/use-ledger';
 import { useSubmitButton } from '@hooks/use-submit-button';
 
 import { createAsymmetricKeys } from '@libs/crypto/create-asymmetric-key';
+import { isNativeCsprToken } from '@libs/entities/Token';
 import {
   AlignedFlexRow,
   CenteredFlexRow,
@@ -370,7 +371,7 @@ export const TransferPage = () => {
   };
 
   const headerTokenBalance =
-    isErc20Transfer && selectedToken
+    selectedToken && !isNativeCsprToken(selectedToken)
       ? { amount: selectedToken.amount, symbol: selectedToken.symbol }
       : null;
 

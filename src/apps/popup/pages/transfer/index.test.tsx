@@ -11,6 +11,8 @@ import {
 import { dispatchToMainStore } from '@background/redux/utils';
 
 import { createAsymmetricKeys } from '@libs/crypto/create-asymmetric-key';
+import { NATIVE_CSPR_TOKEN_ID } from '@libs/entities/Token';
+import { HeaderPopup } from '@libs/layout';
 import { signTx } from '@libs/services/deployer-service';
 import { HardwareWalletType } from '@libs/types/account';
 import { Button } from '@libs/ui/components';
@@ -192,9 +194,58 @@ const renderConfirmHandler = (): (() => Promise<void>) => {
   return onConfirm!;
 };
 
+/** The balance that the token step's header shows once `selected` is chosen. */
+const renderHeaderBalance = (selected: unknown) => {
+  let balance: unknown;
+
+  const Driver = () => {
+    const page = TransferPage();
+    const header = findElement(page.props.renderHeader(), HeaderPopup);
+
+    balance = header.props.renderSubmenuBarItems().props.tokenBalance;
+
+    if (!Driver.selected) {
+      Driver.selected = true;
+      findElement(page.props.renderContent(), TokenStep).props.setSelectedToken(
+        selected
+      );
+    }
+
+    return null;
+  };
+  Driver.selected = false;
+
+  renderToStaticMarkup(<Driver />);
+
+  return balance;
+};
+
 beforeEach(() => jest.clearAllMocks());
 
 describe('TransferPage', () => {
+  it.each([
+    ['a contract token', { id: 'ab', contractPackageHash: 'ab' }],
+    ['a token without a contract hash', { id: '', contractPackageHash: '' }]
+  ])('shows the balance of %s in the header', (_, identity) => {
+    mockAccount = { name: 'Account 1', publicKey: 'sender-public-key' };
+
+    expect(
+      renderHeaderBalance({ ...identity, amount: '3', symbol: 'NOH' })
+    ).toEqual({ amount: '3', symbol: 'NOH' });
+  });
+
+  it('leaves the header on the CSPR balance for the native token', () => {
+    mockAccount = { name: 'Account 1', publicKey: 'sender-public-key' };
+
+    expect(
+      renderHeaderBalance({
+        id: NATIVE_CSPR_TOKEN_ID,
+        amount: '5',
+        symbol: 'CSPR'
+      })
+    ).toBeNull();
+  });
+
   it('builds and signs the entered transfer for a software account', async () => {
     mockAccount = { name: 'Account 1', publicKey: 'sender-public-key' };
     jest.mocked(fetchAccountSecretKey).mockResolvedValue('secret-key');
