@@ -54,16 +54,17 @@ export const RecipientTabs = ({
   const { register, trigger, control, formState, setValue, clearErrors } =
     recipientForm;
   const { errors } = formState;
-  const { onChange } = register('recipientPublicKey');
+  const { onChange, onBlur } = register('recipientPublicKey');
 
   const handleInputChange = useMemo(
     () =>
       createRecipientInputHandler({
         onChange,
+        onBlur,
         setRecipientPublicKey,
         setRecipientName
       }),
-    [onChange, setRecipientPublicKey, setRecipientName]
+    [onChange, onBlur, setRecipientPublicKey, setRecipientName]
   );
 
   useEffect(() => () => handleInputChange.cancel(), [handleInputChange]);
@@ -154,6 +155,7 @@ export const RecipientTabs = ({
         placeholder={t('Public key or name')}
         {...register('recipientPublicKey')}
         onChange={handleInputChange}
+        onBlur={handleInputChange.onBlur}
         error={!!errors?.recipientPublicKey}
         validationText={errors?.recipientPublicKey?.message}
       />

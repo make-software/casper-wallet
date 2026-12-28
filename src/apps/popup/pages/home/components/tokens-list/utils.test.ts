@@ -46,6 +46,25 @@ describe('formatCep18Tokens', () => {
     });
   });
 
+  it.each([
+    ['CSPR\u200B', 'CSPR (CEP-18)'],
+    ['CSPR\u200D', 'CSPR (CEP-18)'],
+    ['CSPR\u2060', 'CSPR (CEP-18)'],
+    ['CSPR\u200F', 'CSPR (CEP-18)'],
+    ['CSPR \u200B', 'CSPR (CEP-18)'],
+    ['CS\u200BPR', 'CSPR (CEP-18)'],
+    ['CS\u00ADPR', 'CSPR (CEP-18)'],
+    ['Cas\u200Bper', 'Casper (CEP-18)'],
+    // a direction override would otherwise render the mark backwards
+    ['CSPR\u202E', 'CSPR (CEP-18)'],
+    ['\uFF23\uFF33\uFF30\uFF32', '\uFF23\uFF33\uFF30\uFF32 (CEP-18)']
+  ])('marks %j, which reads as native CSPR', (label, shown) => {
+    expect(format({ name: label, symbol: label })).toMatchObject({
+      name: shown,
+      symbol: shown
+    });
+  });
+
   it.each([null, '', '/assets/icons/casper.svg', 'assets/icons/casper.svg'])(
     'falls back to the contract icon for %p',
     iconUrl => {

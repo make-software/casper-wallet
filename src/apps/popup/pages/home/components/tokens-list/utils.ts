@@ -6,12 +6,18 @@ import { TokenType } from '@hooks/use-casper-token';
 
 const CEP18_FALLBACK_ICON = 'assets/icons/cep18-contract-icon.svg';
 
+const INVISIBLE_CHARS = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
+
 const isNativeCsprLabel = (label: string) =>
-  ['casper', 'cspr'].includes(label.trim().toLowerCase());
+  ['casper', 'cspr'].includes(label.normalize('NFKC').trim().toLowerCase());
 
 /** A contract picks its own name and symbol, so one that copies native CSPR is marked. */
-const markCsprLookalike = (label: string) =>
-  isNativeCsprLabel(label) ? `${label.trim()} (CEP-18)` : label;
+const markCsprLookalike = (label: string) => {
+  // invisible characters also go from the shown label: a direction override would reverse the mark
+  const visible = label.replace(INVISIBLE_CHARS, '').trim();
+
+  return isNativeCsprLabel(visible) ? `${visible} (CEP-18)` : label;
+};
 
 // A bundled path would render the extension's own artwork, the native CSPR icon included.
 const getCep18Icon = (iconUrl: string | null) =>
