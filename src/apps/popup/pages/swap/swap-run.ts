@@ -212,7 +212,10 @@ export const rememberSentApproval = (
   ];
 };
 
-/** The approval a new attempt at `target` must wait for instead of paying for a second one. */
+/**
+ * The approval a new attempt at `target` must wait for instead of paying for a second one.
+ * Accepted limit: an allowance spent outside this popup document is not noticed.
+ */
 export const recallSentApproval = (
   target: ISwapRunTarget
 ): ISentApproval | undefined =>
