@@ -29,8 +29,8 @@ interface CsprMarketActionRowsProps {
   offererHash: ICasperMarketDeploy['offererHash'];
   contractLink?: Maybe<string>;
   collectionName?: Maybe<string>;
-  /** Breaks the title of an unlisted entry point, which the dApp chooses. */
-  wrapTitle?: boolean;
+  /** Draws the title of an unlisted entry point, which the dApp chooses. */
+  renderTitle?: (title: string) => React.JSX.Element;
 }
 
 export const CsprMarketActionRows = ({
@@ -48,7 +48,7 @@ export const CsprMarketActionRows = ({
   offererHash,
   contractLink,
   collectionName,
-  wrapTitle
+  renderTitle
 }: CsprMarketActionRowsProps) => {
   const isDelist = entryPoint === CsprMarketDeployEntryPoint.delist_token;
   const isListAction =
@@ -128,7 +128,7 @@ export const CsprMarketActionRows = ({
       contractPackageHash={contractPackageHash}
       contractName={contractName}
       contractLink={contractLink}
-      wrapTitle={wrapTitle}
+      renderTitle={renderTitle}
     />
   );
 };

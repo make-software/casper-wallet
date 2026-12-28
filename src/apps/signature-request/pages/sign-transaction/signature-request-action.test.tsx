@@ -31,11 +31,11 @@ jest.mock(
   () => ({
     DefaultActionRows: ({
       title,
-      wrapTitle
+      renderTitle
     }: {
       title: string;
-      wrapTitle?: boolean;
-    }) => <h2 data-wraps={Boolean(wrapTitle)}>{title}</h2>
+      renderTitle?: (title: string) => React.ReactNode;
+    }) => <h2>{renderTitle?.(title)}</h2>
   })
 );
 jest.mock(
@@ -46,6 +46,9 @@ jest.mock(
   '@popup/pages/deploy-details/components/action-rows/nft-actions-rows',
   () => ({ NftActionsRows: () => null })
 );
+jest.mock('./clamped-text', () => ({
+  ClampedText: ({ text }: { text: string }) => <mark>{text}</mark>
+}));
 jest.mock('./associated-keys-action-rows', () => ({
   AssociatedKeysActionRows: () => null
 }));
@@ -103,11 +106,11 @@ describe('SignatureRequestAction CSPR.market offer', () => {
     expect(render('1')).toContain('1 CSPR');
   });
 
-  it('asks for the title of an entry point it does not list to be broken', () => {
-    const entryPoint = 'e'.repeat(102);
+  it('limits the height of the title of an entry point it does not list', () => {
+    const entryPoint = 'e'.repeat(700);
 
     expect(render('1', entryPoint)).toContain(
-      `<h2 data-wraps="true">${entryPoint}</h2>`
+      `<h2><mark>${entryPoint}</mark></h2>`
     );
   });
 

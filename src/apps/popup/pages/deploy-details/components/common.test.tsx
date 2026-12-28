@@ -98,4 +98,20 @@ describe('SimpleContainer', () => {
       )
     );
   });
+
+  it('lets the caller draw the title', () => {
+    const markup = renderToStaticMarkup(
+      <ThemeProvider theme={lightTheme}>
+        <SimpleContainer
+          title={title}
+          renderTitle={text => <mark>{text}</mark>}
+        >
+          {null}
+        </SimpleContainer>
+      </ThemeProvider>
+    );
+
+    expect(markup).toContain(`<mark>${title}</mark>`);
+    expect(markup).not.toContain('<span');
+  });
 });

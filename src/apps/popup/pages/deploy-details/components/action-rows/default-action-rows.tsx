@@ -16,8 +16,8 @@ interface DefaultActionRowsProps {
   iconUrl?: string;
   contractPackageHash: string;
   contractLink?: Maybe<string>;
-  /** Breaks a long title instead of letting it widen the card, for a title being signed. */
-  wrapTitle?: boolean;
+  /** Draws the title in place of the default, for a title that needs its height limited. */
+  renderTitle?: (title: string) => React.JSX.Element;
 }
 
 export const DefaultActionRows = ({
@@ -27,10 +27,10 @@ export const DefaultActionRows = ({
   iconUrl,
   contractPackageHash,
   contractLink,
-  wrapTitle
+  renderTitle
 }: DefaultActionRowsProps) => {
   return (
-    <SimpleContainer title={title} wrapTitle={wrapTitle}>
+    <SimpleContainer title={title} renderTitle={renderTitle}>
       <ContractInfoRow
         contractPackageHash={contractPackageHash}
         contractName={contractName || formatAddress(contractPackageHash)}

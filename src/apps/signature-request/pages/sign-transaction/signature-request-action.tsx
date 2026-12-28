@@ -37,6 +37,7 @@ import {
   Cep18SignatureActionRows,
   PartyRow
 } from '@signature-request/pages/sign-transaction/cep18-signature-action-rows';
+import { ClampedText } from '@signature-request/pages/sign-transaction/clamped-text';
 import { KeyIdentity } from '@signature-request/pages/sign-transaction/key-identity';
 import { getNftOwnerParty } from '@signature-request/pages/sign-transaction/signature-party';
 import { SignatureRequestArgs } from '@signature-request/pages/sign-transaction/signature-request-args';
@@ -218,7 +219,7 @@ export const SignatureRequestAction: React.FC<SignatureRequestActionProps> = ({
           contractHash={action.contractHash ?? ''}
           contractLink={action.contractLink}
           collectionName={action.collectionName}
-          wrapTitle
+          renderTitle={text => <ClampedText type="bodySemiBold" text={text} />}
         />
       </Container>
     );

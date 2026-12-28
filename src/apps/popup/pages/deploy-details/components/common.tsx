@@ -43,20 +43,27 @@ interface ContainerProps {
   children: React.ReactNode;
   /** Breaks a long title instead of letting it widen the card, for a title being signed. */
   wrapTitle?: boolean;
+  /** Draws the title in place of the default, for a title that needs its height limited. */
+  renderTitle?: (title: string) => React.JSX.Element;
 }
 
 export const SimpleContainer = ({
   title,
   children,
-  wrapTitle = false
+  wrapTitle = false,
+  renderTitle
 }: ContainerProps) => (
   <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
-    <Typography
-      type="bodySemiBold"
-      style={wrapTitle ? { overflowWrap: 'anywhere' } : undefined}
-    >
-      {title}
-    </Typography>
+    {renderTitle ? (
+      renderTitle(title)
+    ) : (
+      <Typography
+        type="bodySemiBold"
+        style={wrapTitle ? { overflowWrap: 'anywhere' } : undefined}
+      >
+        {title}
+      </Typography>
+    )}
     {children}
   </LeftAlignedFlexColumn>
 );
