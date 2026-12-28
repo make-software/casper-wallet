@@ -1,5 +1,4 @@
 import type {
-  IAccountInfo,
   IAssociatedKeyChange,
   ITxSignatureRequestArg,
   ITxSignatureRequestAssociatedKeysAction
@@ -9,11 +8,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import styled from 'styled-components';
 
-import {
-  DeployIcon,
-  getBlockExplorerAccountUrl,
-  getBlockExplorerContractPackageUrl
-} from '@src/constants';
+import { DeployIcon, getBlockExplorerContractPackageUrl } from '@src/constants';
 
 import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
 
@@ -24,29 +19,23 @@ import {
   formatAssociatedKeyWeight,
   formatAssociatedKeysThreshold,
   getAssociatedKeysTitle,
-  isSavedKeyOfAccount,
   putKeyChangeArgsFirst,
   toGenericContractAction
 } from '@signature-request/pages/sign-transaction/associated-keys-view';
+import {
+  KeyIdentity,
+  KeyRow
+} from '@signature-request/pages/sign-transaction/key-identity';
 import { UnknownContractActionRows } from '@signature-request/pages/sign-transaction/unknown-contract-action-rows';
 
-import { selectAllContacts } from '@background/redux/contacts/selectors';
 import { selectApiConfigBasedOnActiveNetwork } from '@background/redux/settings/selectors';
-import { selectVaultAccounts } from '@background/redux/vault/selectors';
 
 import {
   AlignedFlexRow,
   LeftAlignedFlexColumn,
   SpacingSize
 } from '@libs/layout';
-import {
-  Avatar,
-  Hash,
-  HashVariant,
-  Link,
-  RemoteIcon,
-  Typography
-} from '@libs/ui/components';
+import { Hash, HashVariant, Link, Typography } from '@libs/ui/components';
 import { AccountInfoIcon } from '@libs/ui/components/account-info-icon/account-info-icon';
 import { MaybeLink } from '@libs/ui/components/maybe-link/maybe-link';
 
@@ -57,22 +46,10 @@ const WarningBlock = styled.div`
   background-color: ${({ theme }) => theme.color.backgroundWarning};
 `;
 
-const KeyRow = styled(AlignedFlexRow)`
-  width: 100%;
-  column-gap: 8px;
-  row-gap: 4px;
-  flex-wrap: wrap;
-`;
-
 const WeightPill = styled(Typography)`
   background-color: ${({ theme }) => theme.color.backgroundSecondary};
   padding: 0 6px;
   border-radius: ${({ theme }) => theme.borderRadius.base}px;
-`;
-
-const HashCell = styled.div`
-  flex: 1;
-  min-width: 0;
 `;
 
 const ChangeBadge = styled(Typography)`
@@ -80,81 +57,6 @@ const ChangeBadge = styled(Typography)`
   padding: 0 6px;
   border-radius: ${({ theme }) => theme.borderRadius.base}px;
 `;
-
-const NameRow = ({ caption, name }: { caption: string; name: string }) => (
-  <KeyRow>
-    <Typography type="captionRegular" color="contentSecondary">
-      {caption}
-    </Typography>
-    <Typography type="captionRegular" color="contentPrimary" overflowWrap>
-      {name}
-    </Typography>
-  </KeyRow>
-);
-
-/**
- * Draws the hash itself rather than through `AccountInfoRow`: a requester picks these
- * bytes, so they are never truncated or replaced by a known contract's name or icon.
- */
-const KeyIdentity = ({
-  accountKey,
-  accountInfo,
-  link
-}: {
-  accountKey: string;
-  accountInfo?: IAccountInfo | null;
-  link?: string;
-}) => {
-  const { t } = useTranslation();
-  const accounts = useSelector(selectVaultAccounts);
-  const contacts = useSelector(selectAllContacts);
-  const { casperLiveUrl } = useSelector(selectApiConfigBasedOnActiveNetwork);
-
-  const isThisKey = ({ publicKey }: { publicKey: string }) =>
-    isSavedKeyOfAccount(publicKey, accountKey);
-  const accountName = accounts.find(isThisKey)?.name;
-  const contactName = contacts.find(isThisKey)?.name;
-
-  return (
-    <>
-      <AlignedFlexRow gap={SpacingSize.Small}>
-        {accountInfo?.brandingLogo ? (
-          <RemoteIcon src={accountInfo.brandingLogo} size={20} />
-        ) : (
-          <Avatar publicKey={accountKey} size={20} borderRadius={2} />
-        )}
-        <HashCell>
-          <Link
-            color="inherit"
-            href={
-              link ??
-              accountInfo?.explorerLink ??
-              getBlockExplorerAccountUrl(casperLiveUrl, accountKey)
-            }
-            target="_blank"
-          >
-            <Hash
-              value={accountKey}
-              variant={HashVariant.CaptionHash}
-              color="contentAction"
-              withCopyOnSelfClick={false}
-            />
-          </Link>
-        </HashCell>
-      </AlignedFlexRow>
-      {accountName && (
-        <NameRow caption={t('Your account')} name={accountName} />
-      )}
-      {contactName && <NameRow caption={t('Contact')} name={contactName} />}
-      {accountInfo?.name && (
-        <NameRow caption={t('Owner name')} name={accountInfo.name} />
-      )}
-      {accountInfo?.csprName && (
-        <NameRow caption={t('CSPR.name')} name={accountInfo.csprName} />
-      )}
-    </>
-  );
-};
 
 const AssociatedKeyItem = ({ change }: { change: IAssociatedKeyChange }) => {
   const { t } = useTranslation();

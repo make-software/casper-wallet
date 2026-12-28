@@ -3,23 +3,28 @@ import {
   ITxSignatureRequestUnknownContractAction,
   ITxSignatureRequestWasmAction,
   ITxSignatureRequestWasmProxyAction,
-  formatTokenBalance,
   isTxSignatureRequestUnknownContractAction,
+  isTxSignatureRequestWasmAction,
   isTxSignatureRequestWasmProxyAction
 } from 'casper-wallet-core';
-import React, {
-  type JSX,
-  useCallback,
-  useEffect,
-  useRef,
-  useState
-} from 'react';
+import React, { type JSX, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import styled, { useTheme } from 'styled-components';
 
 import { DeployIcon } from '@src/constants';
 
-import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
+import { ClampedText } from '@signature-request/pages/sign-transaction/clamped-text';
+import {
+  getAttachedValueText,
+  getBurnRows,
+  getSpendingLimitText
+} from '@signature-request/pages/sign-transaction/cspr-amount-text';
+import { ShowMoreButton } from '@signature-request/pages/sign-transaction/show-more-button';
+import {
+  AlignedFlexRowContainer,
+  ArgEntry,
+  SignatureRequestArgs
+} from '@signature-request/pages/sign-transaction/signature-request-args';
+import { showInvisibleCharacters } from '@signature-request/pages/sign-transaction/visible-text';
 
 import {
   AlignedFlexRow,
@@ -28,15 +33,8 @@ import {
 } from '@libs/layout';
 import { Hash, HashVariant, SvgIcon, Typography } from '@libs/ui/components';
 import { AccountInfoIcon } from '@libs/ui/components/account-info-icon/account-info-icon';
-import { AccountInfoRow } from '@libs/ui/components/account-info-row/account-info-row';
 import { MaybeLink } from '@libs/ui/components/maybe-link/maybe-link';
 import { PortalTooltip } from '@libs/ui/components/portal-tooltip/portal-tooltip';
-import { formatDate } from '@libs/ui/utils';
-
-const AlignedFlexRowContainer = styled(AlignedFlexRow)`
-  column-gap: 8px;
-  flex-wrap: nowrap;
-`;
 
 interface UnknownContractActionRowsProps {
   title: string;
@@ -46,16 +44,33 @@ interface UnknownContractActionRowsProps {
     | ITxSignatureRequestWasmAction;
   /** Replaces the default drawing of an argument value; null keeps the default. */
   renderCustomValue?: (arg: ITxSignatureRequestArg) => JSX.Element | null;
-  /** Never collapses the card, shows the contract in full and wraps long text. */
+  /** Never collapses the arguments, shows the contract in full and wraps long text. */
   showInFull?: boolean;
   /** Changes the order of the arguments; the transaction's order is the default. */
   orderArgs?: (args: ArgEntry[]) => ArgEntry[];
 }
 
-type ArgEntry = [string, ITxSignatureRequestArg];
-
 const collapsedHeight = 116;
-const maxIndentedLevel = 6;
+
+const BURN_ARGS = ['amount', 'source'];
+
+const putBurnArgsFirst = (args: ArgEntry[]): ArgEntry[] => [
+  ...BURN_ARGS.flatMap(name => args.filter(([key]) => key === name)),
+  ...args.filter(([key]) => !BURN_ARGS.includes(key))
+];
+
+const renderUrefInFull = ({ type, value, link }: ITxSignatureRequestArg) =>
+  type === 'uref' && typeof value === 'string' ? (
+    <MaybeLink link={link}>
+      <Hash
+        value={value}
+        variant={HashVariant.CaptionHash}
+        label={'Uref'}
+        color="contentPrimary"
+        withCopyOnSelfClick={!link}
+      />
+    </MaybeLink>
+  ) : null;
 
 export const UnknownContractActionRows = ({
   title,
@@ -65,264 +80,6 @@ export const UnknownContractActionRows = ({
   orderArgs
 }: UnknownContractActionRowsProps) => {
   const { t } = useTranslation();
-  const theme = useTheme();
-
-  const renderArg = useCallback(
-    ([key, value]: ArgEntry, level: number): JSX.Element | null => {
-      const renderValue = () => {
-        const customValue = renderCustomValue?.(value);
-
-        if (customValue) {
-          return (
-            <>
-              {Boolean(key) && key !== '-' && (
-                <Typography type="captionRegular" color="contentPrimary">
-                  <Trans t={t}>{key.toString()}</Trans>
-                </Typography>
-              )}
-              {customValue}
-            </>
-          );
-        }
-
-        switch (value.type) {
-          case 'accountLink':
-          case 'uref':
-          case 'hash':
-          case 'number':
-          case 'timestamp':
-          case 'string':
-            return (
-              <AlignedFlexRowContainer
-                gap={SpacingSize.Small}
-                style={showInFull ? { flexWrap: 'wrap' } : undefined}
-              >
-                {value.type === 'number' && (
-                  <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
-                      </Typography>
-                    )}
-                    <Typography
-                      type={'captionHash'}
-                      color={'contentPrimary'}
-                      style={{
-                        backgroundColor: theme.color.backgroundSecondary,
-                        padding: '0 6px',
-                        borderRadius: theme.borderRadius.base,
-                        wordBreak: 'break-all'
-                      }}
-                    >
-                      <Trans t={t}>
-                        {formatTokenBalance(value.value.toString(), 0, 0)}
-                      </Trans>
-                    </Typography>
-                  </>
-                )}
-
-                {value.type === 'accountLink' && (
-                  <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
-                      </Typography>
-                    )}
-                    <AccountInfoRow
-                      publicKey={value.value.toString()}
-                      isAction
-                      iconSize={20}
-                      csprName={value.accountInfo?.csprName}
-                      imgLogo={value.accountInfo?.brandingLogo}
-                      accountName={value.accountInfo?.name}
-                      accountLink={value.link}
-                    />
-                  </>
-                )}
-                {value.type === 'uref' && (
-                  <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
-                      </Typography>
-                    )}
-                    <MaybeLink link={value.link}>
-                      <Hash
-                        value={value.value.toString()}
-                        variant={HashVariant.CaptionHash}
-                        label={'Uref'}
-                        truncated
-                        truncatedSize={'medium'}
-                        color={'contentAction'}
-                        withCopyOnSelfClick={!value.link}
-                      />
-                    </MaybeLink>
-                  </>
-                )}
-                {value.type === 'hash' && (
-                  <>
-                    {Boolean(key) && (
-                      <Typography type="captionRegular" color="contentPrimary">
-                        <Trans t={t}>{key.toString()}</Trans>
-                      </Typography>
-                    )}
-                    <MaybeLink link={value.link}>
-                      <Hash
-                        value={value.value.toString()}
-                        variant={HashVariant.CaptionHash}
-                        label={t('Hash')}
-                        truncated
-                        truncatedSize={'base'}
-                        color={'contentAction'}
-                        withCopyOnSelfClick={!value.link}
-                      />
-                    </MaybeLink>
-                  </>
-                )}
-                {value.type === 'string' && (
-                  <span style={{ wordBreak: 'break-word' }}>
-                    {Boolean(key) && (
-                      <Typography
-                        type="captionRegular"
-                        color="contentPrimary"
-                        style={{ marginRight: 8 }}
-                      >
-                        <Trans t={t}>{key.toString()}</Trans>
-                      </Typography>
-                    )}
-                    <Typography type={'captionHash'} color={'contentPrimary'}>
-                      <Trans t={t}>{value.value.toString()}</Trans>
-                    </Typography>
-                  </span>
-                )}
-                {value.type === 'timestamp' && (
-                  <span style={{ wordBreak: 'break-word' }}>
-                    {Boolean(key) && (
-                      <Typography
-                        type="captionRegular"
-                        color="contentPrimary"
-                        style={{ marginRight: 8 }}
-                      >
-                        <Trans t={t}>{key.toString()}</Trans>
-                      </Typography>
-                    )}
-                    <Typography type={'captionHash'} color={'contentPrimary'}>
-                      <Trans t={t}>{formatDate(value.value.toString())}</Trans>
-                    </Typography>
-                  </span>
-                )}
-              </AlignedFlexRowContainer>
-            );
-
-          case 'list': {
-            if (!Array.isArray(value.value)) {
-              return null;
-            }
-
-            return (
-              <>
-                {Boolean(key) && key !== '-' && (
-                  <Typography
-                    type="captionRegular"
-                    color="contentPrimary"
-                    style={{ marginRight: 8 }}
-                  >
-                    <Trans t={t}>{key.toString()}</Trans>
-                  </Typography>
-                )}
-                {...value.value
-                  .map(arg => renderArg(['-', arg], level + 1))
-                  .flat()}
-              </>
-            );
-          }
-          case 'map':
-            if (Array.isArray(value.value) || typeof value.value !== 'object') {
-              return null;
-            }
-
-            return (
-              <>
-                {Boolean(key) && key !== '-' && (
-                  <Typography
-                    type="captionRegular"
-                    color="contentPrimary"
-                    style={{ marginRight: 8 }}
-                  >
-                    <Trans t={t}>{key.toString()}</Trans>
-                  </Typography>
-                )}
-                {...Object.entries(value.value)
-                  .map(entry => renderArg(entry, level + 1))
-                  .flat()}
-              </>
-            );
-          case 'singleInner':
-            if (!Array.isArray(value.value)) {
-              return null;
-            }
-
-            return renderArg([key, value.value[0]], level);
-          case 'resultOk':
-            if (!Array.isArray(value.value)) {
-              return null;
-            }
-
-            return renderArg([key + ' (success)', value.value[0]], level);
-          case 'resultErr':
-            if (!Array.isArray(value.value)) {
-              return null;
-            }
-
-            return renderArg([key + ' (failure)', value.value[0]], level);
-          case 'tuple':
-            if (!Array.isArray(value.value)) {
-              return null;
-            }
-
-            return (
-              <>
-                {Boolean(key) && key !== '-' && (
-                  <Typography
-                    type="captionRegular"
-                    color="contentPrimary"
-                    style={{ marginRight: 8 }}
-                  >
-                    <Trans t={t}>{key.toString()}</Trans>
-                  </Typography>
-                )}
-                {...value.value
-                  .map(arg => renderArg(['-', arg], level + 1))
-                  .flat()}
-              </>
-            );
-          default:
-            return null;
-        }
-      };
-
-      const isIndented =
-        level > 0 && (!showInFull || level <= maxIndentedLevel);
-
-      return (
-        <LeftAlignedFlexColumn
-          gap={SpacingSize.Small}
-          style={{ marginLeft: isIndented ? 16 : 0, minHeight: 24 }}
-        >
-          {renderValue()}
-        </LeftAlignedFlexColumn>
-      );
-    },
-    [
-      renderCustomValue,
-      showInFull,
-      t,
-      theme.borderRadius.base,
-      theme.color.backgroundSecondary
-    ]
-  );
-
-  const args = Object.entries(action.args);
   const contentRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
@@ -333,18 +90,80 @@ export const UnknownContractActionRows = ({
     }
   }, [action.type]);
 
+  const burnRows = isTxSignatureRequestUnknownContractAction(action)
+    ? getBurnRows(action.burn, t)
+    : null;
+  const attachedValueText = isTxSignatureRequestWasmProxyAction(action)
+    ? getAttachedValueText(action)
+    : null;
+  // Core gives no summary for a Burn with unexpected arguments, so the raw ones must stay visible.
+  const isUnsummarizedBurn =
+    isTxSignatureRequestUnknownContractAction(action) &&
+    action.nativeEntryPoint === 'Burn' &&
+    !action.burn;
+  const inFull = showInFull || isUnsummarizedBurn;
+  const contractName =
+    'contractName' in action
+      ? showInvisibleCharacters(action.contractName ?? '')
+      : '';
+
   return (
     <LeftAlignedFlexColumn gap={SpacingSize.Small}>
-      <div
-        ref={contentRef}
-        style={{
-          maxHeight:
-            showInFull || expanded ? undefined : `${collapsedHeight}px`,
-          overflow: 'hidden',
-          transition: 'max-height 0.3s ease',
-          wordBreak: showInFull ? 'break-word' : undefined
-        }}
-      >
+      {isTxSignatureRequestWasmAction(action) && (
+        <AlignedFlexRowContainer gap={SpacingSize.Small}>
+          <Typography type="captionRegular" color="contentSecondary">
+            <Trans t={t}>Can spend up to</Trans>
+          </Typography>
+          <Typography type="captionHash" color="contentPrimary">
+            {getSpendingLimitText(action.spendingLimit, t)}
+          </Typography>
+        </AlignedFlexRowContainer>
+      )}
+      {attachedValueText && (
+        <AlignedFlexRowContainer gap={SpacingSize.Small}>
+          <Typography type="captionRegular" color="contentSecondary">
+            <Trans t={t}>Attaches</Trans>
+          </Typography>
+          <Typography type="captionHash" color="contentPrimary">
+            {attachedValueText}
+          </Typography>
+        </AlignedFlexRowContainer>
+      )}
+      {burnRows && (
+        <LeftAlignedFlexColumn gap={SpacingSize.Small}>
+          <AlignedFlexRowContainer gap={SpacingSize.Small}>
+            <Typography type="captionRegular" color="contentSecondary">
+              <Trans t={t}>Burns</Trans>
+            </Typography>
+            <Typography type="captionHash" color="contentPrimary">
+              {burnRows.amount}
+            </Typography>
+          </AlignedFlexRowContainer>
+          {burnRows.source && (
+            <Typography type="captionRegular" color="contentSecondary">
+              {burnRows.source}
+            </Typography>
+          )}
+          {burnRows.sourcePurse && (
+            <Hash
+              value={burnRows.sourcePurse}
+              variant={HashVariant.CaptionHash}
+              label={'Uref'}
+              color="contentPrimary"
+            />
+          )}
+        </LeftAlignedFlexColumn>
+      )}
+      {isUnsummarizedBurn && (
+        <Typography type="captionRegular" color="contentPrimary">
+          <Trans t={t}>
+            This transaction burns CSPR. The amount could not be summarized,
+            check the arguments below: amount is in motes (1 CSPR =
+            1,000,000,000 motes).
+          </Trans>
+        </Typography>
+      )}
+      <div style={{ wordBreak: inFull ? 'break-word' : undefined }}>
         {action.type === 'WASM_PROXY' && (
           <AlignedFlexRow gap={SpacingSize.Small}>
             <Typography type="bodySemiBold" color="contentPrimary">
@@ -373,12 +192,13 @@ export const UnknownContractActionRows = ({
             </PortalTooltip>
           </AlignedFlexRow>
         )}
-        <SimpleContainer title={title}>
+        <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+          <ClampedText type="bodySemiBold" text={title} />
           {(isTxSignatureRequestUnknownContractAction(action) ||
             isTxSignatureRequestWasmProxyAction(action)) && (
             <AlignedFlexRowContainer
               gap={SpacingSize.Small}
-              style={showInFull ? { flexWrap: 'wrap' } : undefined}
+              style={inFull ? { flexWrap: 'wrap' } : undefined}
             >
               <Typography type="captionRegular" color="contentSecondary">
                 <Trans t={t}>with</Trans>
@@ -388,7 +208,7 @@ export const UnknownContractActionRows = ({
                   action.contractPackageHash ?? action.contractHash ?? ''
                 }
                 size={20}
-                accountName={action.contractName ?? ''}
+                accountName={contractName}
                 iconUrl={action.iconUrl}
                 defaultSvg={DeployIcon.Generic}
               />
@@ -404,54 +224,82 @@ export const UnknownContractActionRows = ({
                   value={
                     action.contractPackageHash ?? action.contractHash ?? ''
                   }
-                  contractName={action.contractName}
+                  contractName={contractName}
                   variant={HashVariant.CaptionHash}
-                  truncated={!showInFull}
+                  truncated={!inFull}
                   truncatedSize="base"
                   withCopyOnSelfClick={!action.contractLink}
                   color="contentAction"
                 />
               </MaybeLink>
-              {Boolean(action.contractName ?? '') && (
+              {Boolean(contractName) && (
                 <Typography
                   type="captionRegular"
                   color={'contentSecondary'}
-                  ellipsis={!showInFull}
-                  style={showInFull ? undefined : { maxWidth: 123 }}
+                  ellipsis={!inFull}
+                  style={inFull ? undefined : { maxWidth: 123 }}
                 >
-                  {action.contractName ?? ''}
+                  {contractName}
                 </Typography>
               )}
             </AlignedFlexRowContainer>
           )}
-          {Boolean(args.length) && (
-            <LeftAlignedFlexColumn gap={SpacingSize.Small}>
-              {...(orderArgs?.(args) ?? args).map(entry => renderArg(entry, 0))}
+          {isTxSignatureRequestUnknownContractAction(action) &&
+            action.namedKey && (
+              <AlignedFlexRowContainer
+                gap={SpacingSize.Small}
+                style={{ flexWrap: 'wrap' }}
+              >
+                <Typography type="captionRegular" color="contentSecondary">
+                  <Trans t={t}>Named key</Trans>
+                </Typography>
+                <ClampedText
+                  type="captionHash"
+                  text={showInvisibleCharacters(action.namedKey)}
+                />
+              </AlignedFlexRowContainer>
+            )}
+          <div
+            ref={contentRef}
+            style={{
+              width: '100%',
+              maxHeight:
+                inFull || expanded ? undefined : `${collapsedHeight}px`,
+              overflow: 'hidden',
+              transition: 'max-height 0.3s ease'
+            }}
+          >
+            <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+              <SignatureRequestArgs
+                args={action.args}
+                renderCustomValue={
+                  renderCustomValue ??
+                  (isUnsummarizedBurn ? renderUrefInFull : undefined)
+                }
+                orderArgs={
+                  orderArgs ??
+                  (isUnsummarizedBurn ? putBurnArgsFirst : undefined)
+                }
+              />
+              {isTxSignatureRequestWasmProxyAction(action) &&
+                Object.keys(action.proxyArgs).length > 0 && (
+                  <>
+                    <Typography type="captionRegular" color="contentSecondary">
+                      <Trans t={t}>Arguments to the proxy</Trans>
+                    </Typography>
+                    <SignatureRequestArgs args={action.proxyArgs} />
+                  </>
+                )}
             </LeftAlignedFlexColumn>
-          )}
-        </SimpleContainer>
+          </div>
+        </LeftAlignedFlexColumn>
       </div>
 
-      {!showInFull && overflowing && (
-        <AlignedFlexRowContainer
-          gap={SpacingSize.Small}
-          onClick={() => setExpanded(prev => !prev)}
-          role={'button'}
-          style={{ cursor: 'pointer' }}
-        >
-          <Typography type="body" color="contentAction">
-            <Trans t={t}>{expanded ? 'Show less' : 'Show more'}</Trans>
-          </Typography>
-          <SvgIcon
-            src="assets/icons/chevron.svg"
-            size={16}
-            color={'contentAction'}
-            style={{
-              transition: 'transform 0.3s cubic-bezier(.4,2,.6,1), color 0.3s',
-              transform: expanded ? 'rotate(-90deg)' : 'rotate(90deg)'
-            }}
-          />
-        </AlignedFlexRowContainer>
+      {!inFull && overflowing && (
+        <ShowMoreButton
+          expanded={expanded}
+          onToggle={() => setExpanded(prev => !prev)}
+        />
       )}
     </LeftAlignedFlexColumn>
   );

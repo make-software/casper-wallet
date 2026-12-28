@@ -29,6 +29,8 @@ interface CsprMarketActionRowsProps {
   offererHash: ICasperMarketDeploy['offererHash'];
   contractLink?: Maybe<string>;
   collectionName?: Maybe<string>;
+  /** Draws the title of an unlisted entry point, which the dApp chooses. */
+  renderTitle?: (title: string) => React.JSX.Element;
 }
 
 export const CsprMarketActionRows = ({
@@ -45,7 +47,8 @@ export const CsprMarketActionRows = ({
   fiatAmount,
   offererHash,
   contractLink,
-  collectionName
+  collectionName,
+  renderTitle
 }: CsprMarketActionRowsProps) => {
   const isDelist = entryPoint === CsprMarketDeployEntryPoint.delist_token;
   const isListAction =
@@ -125,6 +128,7 @@ export const CsprMarketActionRows = ({
       contractPackageHash={contractPackageHash}
       contractName={contractName}
       contractLink={contractLink}
+      renderTitle={renderTitle}
     />
   );
 };

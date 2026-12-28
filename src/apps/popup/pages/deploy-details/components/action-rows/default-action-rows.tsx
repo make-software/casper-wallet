@@ -16,6 +16,8 @@ interface DefaultActionRowsProps {
   iconUrl?: string;
   contractPackageHash: string;
   contractLink?: Maybe<string>;
+  /** Draws the title in place of the default, for a title that needs its height limited. */
+  renderTitle?: (title: string) => React.JSX.Element;
 }
 
 export const DefaultActionRows = ({
@@ -24,10 +26,11 @@ export const DefaultActionRows = ({
   additionalInfo,
   iconUrl,
   contractPackageHash,
-  contractLink
+  contractLink,
+  renderTitle
 }: DefaultActionRowsProps) => {
   return (
-    <SimpleContainer title={title}>
+    <SimpleContainer title={title} renderTitle={renderTitle}>
       <ContractInfoRow
         contractPackageHash={contractPackageHash}
         contractName={contractName || formatAddress(contractPackageHash)}

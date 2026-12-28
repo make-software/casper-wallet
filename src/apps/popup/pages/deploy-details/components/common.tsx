@@ -41,11 +41,29 @@ const NftIndexContainer = styled.div`
 interface ContainerProps {
   title: string;
   children: React.ReactNode;
+  /** Breaks a long title instead of letting it widen the card, for a title being signed. */
+  wrapTitle?: boolean;
+  /** Draws the title in place of the default, for a title that needs its height limited. */
+  renderTitle?: (title: string) => React.JSX.Element;
 }
 
-export const SimpleContainer = ({ title, children }: ContainerProps) => (
+export const SimpleContainer = ({
+  title,
+  children,
+  wrapTitle = false,
+  renderTitle
+}: ContainerProps) => (
   <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
-    <Typography type="bodySemiBold">{title}</Typography>
+    {renderTitle ? (
+      renderTitle(title)
+    ) : (
+      <Typography
+        type="bodySemiBold"
+        style={wrapTitle ? { overflowWrap: 'anywhere' } : undefined}
+      >
+        {title}
+      </Typography>
+    )}
     {children}
   </LeftAlignedFlexColumn>
 );
@@ -237,13 +255,16 @@ interface AmountRowProps {
   amount: string;
   symbol: string;
   fiatAmount?: string;
+  /** Wraps a long amount in full instead of cutting it, for an amount being signed. */
+  wrapAmount?: boolean;
 }
 
 export const AmountRow = ({
   label,
   amount,
   symbol,
-  fiatAmount
+  fiatAmount,
+  wrapAmount = false
 }: AmountRowProps) => {
   const { t } = useTranslation();
 
@@ -257,7 +278,7 @@ export const AmountRow = ({
           <Trans t={t}>{label}</Trans>
         </Typography>
       )}
-      <Typography type="bodyHash" ellipsis>
+      <Typography type="bodyHash" ellipsis={!wrapAmount} wordBreak={wrapAmount}>
         {amount}
       </Typography>
       <Typography type="bodyHash" color="contentSecondary">

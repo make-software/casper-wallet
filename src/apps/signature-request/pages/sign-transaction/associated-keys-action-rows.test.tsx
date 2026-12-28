@@ -327,8 +327,7 @@ describe('AssociatedKeysActionRows', () => {
 describe('AssociatedKeysActionRows for an undecoded request', () => {
   const UREF = `uref-${HASHES[2]}-007`;
   const COLLAPSED = 'max-height:116px';
-  const BREAKS_LONG_WORDS =
-    /<div style="[^"]*word-break:break-word[^"]*"><section>/;
+  const BREAKS_LONG_WORDS = /<div style="[^"]*word-break:break-word[^"]*">/;
 
   const accountArg = (value: string): ITxSignatureRequestArg => ({
     type: 'accountLink',
@@ -387,7 +386,7 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
       }
     });
     const positions = [
-      '<h2>set_associated_keys</h2>',
+      '>set_associated_keys<',
       `>${'ff'.repeat(32)}<`,
       '>Associated Key Manager<',
       '>weight<',
@@ -427,7 +426,7 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
     );
 
     expect(render({ isDecoded: false, args })).toMatch(wrappingRow);
-    expect(render({ type: 'UNKNOWN', args })).not.toMatch(wrappingRow);
+    expect(render({ type: 'UNKNOWN', args })).toMatch(wrappingRow);
   });
 
   it('stops indenting deeply nested values', () => {
@@ -440,7 +439,7 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
     const indents = (html: string) => html.match(/margin-left:16px/g)?.length;
 
     expect(indents(render({ isDecoded: false, args }))).toBe(6);
-    expect(indents(render({ type: 'UNKNOWN', args }))).toBe(30);
+    expect(indents(render({ type: 'UNKNOWN', args }))).toBe(6);
   });
 
   it('shows the arguments of the key change before any other', () => {
