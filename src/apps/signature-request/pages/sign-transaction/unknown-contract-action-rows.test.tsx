@@ -38,22 +38,6 @@ jest.mock('@libs/ui/components/portal-tooltip/portal-tooltip', () => ({
     <>{children}</>
   )
 }));
-jest.mock('@popup/pages/deploy-details/components/common', () => ({
-  SimpleContainer: ({
-    title,
-    wrapTitle,
-    children
-  }: {
-    title: string;
-    wrapTitle?: boolean;
-    children: React.ReactNode;
-  }) => (
-    <section>
-      <h2 data-wraps={Boolean(wrapTitle)}>{title}</h2>
-      {children}
-    </section>
-  )
-}));
 jest.mock('@libs/ui/components/account-info-row/account-info-row', () => ({
   AccountInfoRow: () => null
 }));
@@ -293,13 +277,29 @@ describe('UnknownContractActionRows burn and named key', () => {
 
     expect(renderCard({ namedKey })).toMatch(
       new RegExp(
-        `<div[^>]*style="flex-wrap:wrap"[^>]*><span[^>]*>Named key</span><span[^>]*style="overflow-wrap:anywhere;min-width:0"[^>]*>${namedKey}</span>`
+        `<div[^>]*style="flex-wrap:wrap"[^>]*><span[^>]*>Named key</span><div[^>]*style="min-width:0"[^>]*><div[^>]*><span[^>]*style="overflow-wrap:anywhere"[^>]*>${namedKey}</span>`
       )
     );
   });
 
-  it('asks for a long title to be broken', () => {
-    expect(renderCard({})).toContain('<h2 data-wraps="true">Burn</h2>');
+  it.each([
+    ['title', 'Verified by Casper Wallet. '.repeat(26)],
+    ['named key', 'k'.repeat(700)]
+  ])('limits the height of a long %s', (part, text) => {
+    const markup = render(
+      <UnknownContractActionRows
+        title={part === 'title' ? text : 'deposit'}
+        action={unknownAction({
+          namedKey: part === 'named key' ? text : 'my_vault'
+        })}
+      />
+    );
+
+    expect(markup).toMatch(
+      new RegExp(
+        `<div[^>]*style="[^"]*overflow:hidden;[^"]*-webkit-line-clamp:3[^"]*"[^>]*><span[^>]*overflow-wrap:anywhere[^>]*>${text.trim()}`
+      )
+    );
   });
 
   it.each([

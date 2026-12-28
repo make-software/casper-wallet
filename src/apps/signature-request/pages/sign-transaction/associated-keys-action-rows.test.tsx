@@ -327,8 +327,7 @@ describe('AssociatedKeysActionRows', () => {
 describe('AssociatedKeysActionRows for an undecoded request', () => {
   const UREF = `uref-${HASHES[2]}-007`;
   const COLLAPSED = 'max-height:116px';
-  const BREAKS_LONG_WORDS =
-    /<div style="[^"]*word-break:break-word[^"]*"><section>/;
+  const BREAKS_LONG_WORDS = /<div style="[^"]*word-break:break-word[^"]*">/;
 
   const accountArg = (value: string): ITxSignatureRequestArg => ({
     type: 'accountLink',
@@ -387,7 +386,7 @@ describe('AssociatedKeysActionRows for an undecoded request', () => {
       }
     });
     const positions = [
-      '<h2>set_associated_keys</h2>',
+      '>set_associated_keys<',
       `>${'ff'.repeat(32)}<`,
       '>Associated Key Manager<',
       '>weight<',

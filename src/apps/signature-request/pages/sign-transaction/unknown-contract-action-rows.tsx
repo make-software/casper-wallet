@@ -12,13 +12,13 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { DeployIcon } from '@src/constants';
 
-import { SimpleContainer } from '@popup/pages/deploy-details/components/common';
-
+import { ClampedText } from '@signature-request/pages/sign-transaction/clamped-text';
 import {
   getAttachedValueText,
   getBurnRows,
   getSpendingLimitText
 } from '@signature-request/pages/sign-transaction/cspr-amount-text';
+import { ShowMoreButton } from '@signature-request/pages/sign-transaction/show-more-button';
 import {
   AlignedFlexRowContainer,
   ArgEntry,
@@ -192,7 +192,8 @@ export const UnknownContractActionRows = ({
             </PortalTooltip>
           </AlignedFlexRow>
         )}
-        <SimpleContainer title={title} wrapTitle>
+        <LeftAlignedFlexColumn gap={SpacingSize.Tiny}>
+          <ClampedText type="bodySemiBold" text={title} />
           {(isTxSignatureRequestUnknownContractAction(action) ||
             isTxSignatureRequestWasmProxyAction(action)) && (
             <AlignedFlexRowContainer
@@ -252,13 +253,10 @@ export const UnknownContractActionRows = ({
                 <Typography type="captionRegular" color="contentSecondary">
                   <Trans t={t}>Named key</Trans>
                 </Typography>
-                <Typography
+                <ClampedText
                   type="captionHash"
-                  color="contentPrimary"
-                  style={{ overflowWrap: 'anywhere', minWidth: 0 }}
-                >
-                  {showInvisibleCharacters(action.namedKey)}
-                </Typography>
+                  text={showInvisibleCharacters(action.namedKey)}
+                />
               </AlignedFlexRowContainer>
             )}
           <div
@@ -294,29 +292,14 @@ export const UnknownContractActionRows = ({
                 )}
             </LeftAlignedFlexColumn>
           </div>
-        </SimpleContainer>
+        </LeftAlignedFlexColumn>
       </div>
 
       {!inFull && overflowing && (
-        <AlignedFlexRowContainer
-          gap={SpacingSize.Small}
-          onClick={() => setExpanded(prev => !prev)}
-          role={'button'}
-          style={{ cursor: 'pointer' }}
-        >
-          <Typography type="body" color="contentAction">
-            <Trans t={t}>{expanded ? 'Show less' : 'Show more'}</Trans>
-          </Typography>
-          <SvgIcon
-            src="assets/icons/chevron.svg"
-            size={16}
-            color={'contentAction'}
-            style={{
-              transition: 'transform 0.3s cubic-bezier(.4,2,.6,1), color 0.3s',
-              transform: expanded ? 'rotate(-90deg)' : 'rotate(90deg)'
-            }}
-          />
-        </AlignedFlexRowContainer>
+        <ShowMoreButton
+          expanded={expanded}
+          onToggle={() => setExpanded(prev => !prev)}
+        />
       )}
     </LeftAlignedFlexColumn>
   );
