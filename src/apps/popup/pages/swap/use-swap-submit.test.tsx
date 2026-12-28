@@ -11,6 +11,7 @@ import { ISwapSubmitApi, useSwapSubmit } from './use-swap-submit';
 const mockStartSwap = jest.fn();
 const mockStartWrap = jest.fn();
 const mockNavigate = jest.fn();
+const mockSelectSlippage = jest.fn(() => 1);
 
 jest.mock('casper-wallet-core', () => ({
   ...jest.requireActual('casper-wallet-core'),
@@ -31,7 +32,7 @@ jest.mock('@background/redux/settings/selectors', () => ({
   selectActiveNetworkSetting: () => 'Testnet',
   selectIsCasper2Network: () => true,
   selectSwapDeadlineSetting: () => 20,
-  selectSwapSlippageSetting: () => 1
+  selectSwapSlippageSetting: () => mockSelectSlippage()
 }));
 // A Ledger account builds its signer synchronously, so `submit` reaches the runner in one tick.
 jest.mock('@background/redux/vault/selectors', () => ({
@@ -226,7 +227,27 @@ describe('useSwapSubmit approval carry-over', () => {
     });
   });
 
-  it('waits for the recorded approval when the same trade is retried', async () => {
+  it('keeps the recorded approval when the same trade is re-parked mid-run', async () => {
+    const events$ = new Subject();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    mockStartSwap.mockReturnValueOnce({ events$, done });
+
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+    const firstRun = press(first);
+    await first.parkLedgerPayload();
+    events$.next(approvalSent);
+
+    await second.parkLedgerPayload();
+    expect(lastParked()).toMatchObject({ pendingApproval });
+
+    finish();
+    await firstRun;
+  });
+
+  it('hands a parked approval to the next run of the same trade', async () => {
     const [first, second] = renderHookForReviews(firstReview, requotedReview);
 
     await press(first);
@@ -243,6 +264,24 @@ describe('useSwapSubmit approval carry-over', () => {
     expect(lastParked()).toMatchObject({ pendingApproval });
 
     await second.parkLedgerPayload();
+    expect(lastParked()).not.toHaveProperty('pendingApproval');
+
+    await second.submit();
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+    expect(mockStartSwap.mock.calls[1][0]).not.toHaveProperty(
+      'pendingApproval'
+    );
+  });
+
+  it('clears the recorded approval when the slippage changes', async () => {
+    mockSelectSlippage.mockReturnValueOnce(1).mockReturnValueOnce(3);
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+
+    await press(first);
+    expect(lastParked()).toMatchObject({ slippage: 1, pendingApproval });
+
+    await second.parkLedgerPayload();
+    expect(lastParked()).toMatchObject({ slippage: 3 });
     expect(lastParked()).not.toHaveProperty('pendingApproval');
 
     await second.submit();
