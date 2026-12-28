@@ -1,4 +1,3 @@
-import debounce from 'lodash.debounce';
 import React, { useEffect, useMemo } from 'react';
 import { UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +21,7 @@ import { TransferNftRecipientFormValues } from '@libs/ui/forms/transfer-nft';
 import { ContactsList } from './components/contacts-list';
 import { MyAccountsList } from './components/my-accounts-list';
 import { RecentList } from './components/recent-list';
+import { createRecipientInputHandler } from './recipient-input-handler';
 import { RecipientTabName } from './utils';
 
 interface RecipientTabsProps {
@@ -54,7 +54,20 @@ export const RecipientTabs = ({
   const { register, trigger, control, formState, setValue, clearErrors } =
     recipientForm;
   const { errors } = formState;
-  const { onChange } = register('recipientPublicKey');
+  const { onChange, onBlur } = register('recipientPublicKey');
+
+  const handleInputChange = useMemo(
+    () =>
+      createRecipientInputHandler({
+        onChange,
+        onBlur,
+        setRecipientPublicKey,
+        setRecipientName
+      }),
+    [onChange, onBlur, setRecipientPublicKey, setRecipientName]
+  );
+
+  useEffect(() => () => handleInputChange.cancel(), [handleInputChange]);
 
   const inputValue = useWatch({
     control: control,
@@ -78,6 +91,8 @@ export const RecipientTabs = ({
   }, []);
 
   const handleSelectRecipient = (publicKey: string, name: string) => {
+    handleInputChange.cancel();
+
     if (setRecipientPublicKey) {
       setRecipientPublicKey(publicKey);
     }
@@ -125,6 +140,7 @@ export const RecipientTabs = ({
               src="assets/icons/cross.svg"
               size={16}
               onClick={() => {
+                handleInputChange.cancel();
                 setShowSelectedRecipient(false);
                 setValue('recipientPublicKey', '');
                 if (setRecipientPublicKey) {
@@ -138,13 +154,8 @@ export const RecipientTabs = ({
         }
         placeholder={t('Public key or name')}
         {...register('recipientPublicKey')}
-        onChange={debounce(e => {
-          onChange(e);
-
-          if (setRecipientPublicKey) {
-            setRecipientPublicKey(e.target.value);
-          }
-        }, 500)}
+        onChange={handleInputChange}
+        onBlur={handleInputChange.onBlur}
         error={!!errors?.recipientPublicKey}
         validationText={errors?.recipientPublicKey?.message}
       />

@@ -1,6 +1,14 @@
 import { ITokenWithFiatBalance } from 'casper-wallet-core';
 
+import { isBundledAssetPath } from '@src/utils';
+
 import { TokenType } from '@hooks/use-casper-token';
+
+const CEP18_FALLBACK_ICON = 'assets/icons/cep18-contract-icon.svg';
+
+// A bundled path would render the extension's own artwork, the native CSPR icon included.
+const getCep18Icon = (iconUrl: string | null) =>
+  iconUrl && !isBundledAssetPath(iconUrl) ? iconUrl : CEP18_FALLBACK_ICON;
 
 export const formatCep18Tokens = (
   cep18Tokens: ITokenWithFiatBalance[] | undefined
@@ -19,7 +27,7 @@ export const formatCep18Tokens = (
       tokenPrice: token.fiatPrice?.toString(),
       tokenPriceProvider: token.marketDataProvider,
       tokenPriceProviderUrl: token.marketDataProviderUrl,
-      icon: token.iconUrl || 'assets/icons/cep18-contract-icon.svg'
+      icon: getCep18Icon(token.iconUrl)
     }))
     .sort((a, b) => {
       const first = a.amount.split(',').join('');
