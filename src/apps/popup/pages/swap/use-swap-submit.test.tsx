@@ -1,12 +1,20 @@
-import React from 'react';
+import { LedgerError, LedgerEventStatus } from 'casper-wallet-core';
+import React, { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Subject, of } from 'rxjs';
+
+import { dispatchToMainStore } from '@background/redux/utils';
+
+import { CasperWalletSupports } from '@content/sdk-types';
 
 import { ISwapReviewData } from './types';
 import { ISwapSubmitApi, useSwapSubmit } from './use-swap-submit';
 
 const mockStartSwap = jest.fn();
 const mockStartWrap = jest.fn();
+const mockNavigate = jest.fn();
+const mockSelectSlippage = jest.fn(() => 1);
+const mockAccountSupports = jest.fn((): string[] => []);
 
 jest.mock('casper-wallet-core', () => ({
   ...jest.requireActual('casper-wallet-core'),
@@ -27,12 +35,15 @@ jest.mock('@background/redux/settings/selectors', () => ({
   selectActiveNetworkSetting: () => 'Testnet',
   selectIsCasper2Network: () => true,
   selectSwapDeadlineSetting: () => 20,
-  selectSwapSlippageSetting: () => 1
+  selectSwapSlippageSetting: () => mockSelectSlippage()
 }));
 // A Ledger account builds its signer synchronously, so `submit` reaches the runner in one tick.
 jest.mock('@background/redux/vault/selectors', () => ({
   selectIsActiveAccountFromLedger: () => true,
-  selectVaultActiveAccount: () => ({ publicKey: 'public-key' })
+  selectVaultActiveAccount: () => ({
+    publicKey: 'public-key',
+    supports: mockAccountSupports()
+  })
 }));
 jest.mock('@background/redux/utils', () => ({
   dispatchToMainStore: jest.fn()
@@ -44,9 +55,12 @@ jest.mock('@popup/hooks/use-account-actions-with-events', () => ({
 }));
 jest.mock('@popup/router', () => ({
   RouterPath: {},
-  useTypedNavigate: () => jest.fn()
+  useTypedNavigate: () => mockNavigate
 }));
-jest.mock('@libs/layout', () => ({}));
+jest.mock('@libs/layout', () => ({
+  ErrorPath: '/error',
+  createErrorLocationState: (state: unknown) => state
+}));
 jest.mock('@libs/services/ledger', () => ({ ledger: {} }));
 
 const swapReview = { kind: 'swap', trade: {} } as ISwapReviewData;
@@ -150,5 +164,216 @@ describe.each([
     });
 
     expect(reported).toEqual([false, true]);
+  });
+});
+
+describe('useSwapSubmit approval carry-over', () => {
+  const tradeReview = (payAmountRaw: string) =>
+    ({
+      kind: 'swap',
+      trade: {
+        firstToken: { packageHash: 'aa', amountRaw: payAmountRaw },
+        secondToken: { packageHash: 'bb', amountRaw: '7' },
+        path: ['aa', 'bb'],
+        quoteType: 1
+      }
+    }) as ISwapReviewData;
+  const firstReview = tradeReview('100');
+  const requotedReview = tradeReview('100');
+  const otherReview = tradeReview('200');
+
+  const approvalSent = { type: 'approval:sent', hash: 'cd' };
+  const pendingApproval = { hash: 'cd', isDeploy: true };
+
+  // Setting state during render re-runs the hook with its refs kept, so the returned apis are
+  // one page's submit hook seen before and after the user picked another review.
+  const renderHookForReviews = (
+    ...reviews: ISwapReviewData[]
+  ): ISwapSubmitApi[] => {
+    const apis: ISwapSubmitApi[] = [];
+
+    const Probe = () => {
+      const [index, setIndex] = useState(0);
+      apis[index] = useSwapSubmit({
+        review: reviews[index],
+        onSubmitted: () => undefined,
+        onLedgerStep: () => undefined
+      });
+
+      if (index < reviews.length - 1) {
+        setIndex(index + 1);
+      }
+
+      return null;
+    };
+
+    renderToStaticMarkup(<Probe />);
+
+    return apis;
+  };
+
+  const press = async (api: ISwapSubmitApi) => {
+    await api.parkLedgerPayload();
+    await api.submit();
+  };
+
+  const lastParked = () => {
+    const [action] = jest.mocked(dispatchToMainStore).mock.lastCall!;
+
+    return JSON.parse((action as unknown as { payload: string }).payload);
+  };
+
+  beforeEach(() => {
+    mockStartSwap.mockReset();
+    mockNavigate.mockClear();
+    jest.mocked(dispatchToMainStore).mockClear();
+    mockStartSwap.mockReturnValue({
+      events$: of(approvalSent),
+      done: Promise.resolve()
+    });
+  });
+
+  it('keeps the recorded approval when the same trade is re-parked mid-run', async () => {
+    const events$ = new Subject();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    mockStartSwap.mockReturnValueOnce({ events$, done });
+
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+    const firstRun = press(first);
+    await first.parkLedgerPayload();
+    events$.next(approvalSent);
+
+    await second.parkLedgerPayload();
+    expect(lastParked()).toMatchObject({ pendingApproval });
+
+    finish();
+    await firstRun;
+  });
+
+  it('records a Transaction V1 approval as one for a Ledger account that signs V1', async () => {
+    mockAccountSupports.mockReturnValueOnce([
+      CasperWalletSupports.signTransactionV1
+    ]);
+    const [api] = renderHookForReviews(firstReview);
+
+    await press(api);
+
+    expect(lastParked().pendingApproval).toEqual({
+      hash: 'cd',
+      isDeploy: false
+    });
+  });
+
+  it('hands a parked approval to the next run of the same trade', async () => {
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+
+    await press(first);
+    await press(second);
+
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+    expect(mockStartSwap.mock.calls[1][0]).toMatchObject({ pendingApproval });
+  });
+
+  it('clears the recorded approval when the trade changes', async () => {
+    const [first, second] = renderHookForReviews(firstReview, otherReview);
+
+    await press(first);
+    expect(lastParked()).toMatchObject({ pendingApproval });
+
+    await second.parkLedgerPayload();
+    expect(lastParked()).not.toHaveProperty('pendingApproval');
+
+    await second.submit();
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+    expect(mockStartSwap.mock.calls[1][0]).not.toHaveProperty(
+      'pendingApproval'
+    );
+  });
+
+  it('clears the recorded approval when the slippage changes', async () => {
+    mockSelectSlippage.mockReturnValueOnce(1).mockReturnValueOnce(3);
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+
+    await press(first);
+    expect(lastParked()).toMatchObject({ slippage: 1, pendingApproval });
+
+    await second.parkLedgerPayload();
+    expect(lastParked()).toMatchObject({ slippage: 3 });
+    expect(lastParked()).not.toHaveProperty('pendingApproval');
+
+    await second.submit();
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+    expect(mockStartSwap.mock.calls[1][0]).not.toHaveProperty(
+      'pendingApproval'
+    );
+  });
+
+  it('does not record an approval against a trade parked while it was being signed', async () => {
+    const events$ = new Subject();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    mockStartSwap.mockReturnValueOnce({ events$, done });
+
+    const [first, second] = renderHookForReviews(firstReview, otherReview);
+    const firstRun = press(first);
+    await first.parkLedgerPayload();
+    await second.parkLedgerPayload();
+
+    events$.next(approvalSent);
+    finish();
+    await firstRun;
+
+    await second.submit();
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+    expect(mockStartSwap.mock.calls[1][0]).not.toHaveProperty(
+      'pendingApproval'
+    );
+  });
+
+  it('clears the recorded approval on a Ledger failure', async () => {
+    mockStartSwap.mockReturnValueOnce({
+      events$: of(approvalSent, {
+        type: 'failed',
+        leg: 'swap',
+        error: new LedgerError({ status: LedgerEventStatus.DeviceLocked })
+      }),
+      done: Promise.resolve()
+    });
+
+    const [api] = renderHookForReviews(firstReview);
+    await press(api);
+
+    // The Ledger view stays up to render the failure.
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(lastParked()).toMatchObject({ kind: 'swap', slippage: 1 });
+    expect(lastParked()).not.toHaveProperty('pendingApproval');
+
+    await press(api);
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+    expect(mockStartSwap.mock.calls[1][0]).not.toHaveProperty(
+      'pendingApproval'
+    );
+  });
+
+  it('navigates to the error page on a non-Ledger failure', async () => {
+    mockStartSwap.mockReturnValueOnce({
+      events$: of(approvalSent, {
+        type: 'failed',
+        leg: 'swap',
+        error: new Error('node is down')
+      }),
+      done: Promise.resolve()
+    });
+
+    const [api] = renderHookForReviews(firstReview);
+    await press(api);
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/error', expect.anything());
   });
 });

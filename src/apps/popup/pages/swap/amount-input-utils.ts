@@ -20,6 +20,11 @@ export function sanitizeAmountInput(
   return promoted;
 }
 
+const groupInteger = (digits: string): string =>
+  /^\d+$/.test(digits)
+    ? new Intl.NumberFormat('en-US').format(BigInt(digits))
+    : digits;
+
 /**
  * Thousand separators for the integer part, preserving an in-progress decimal tail.
  * `maxFractionDigits` truncates rather than rounds; leave it unset while the field has focus.
@@ -33,10 +38,7 @@ export function formatAmountForDisplay(
   }
 
   const [integerPart, fraction] = value.split('.');
-  const groupedInteger =
-    integerPart === ''
-      ? '0'
-      : new Intl.NumberFormat('en-US').format(Number(integerPart));
+  const groupedInteger = integerPart === '' ? '0' : groupInteger(integerPart);
 
   if (fraction == null) {
     return groupedInteger;
