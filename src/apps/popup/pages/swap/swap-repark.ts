@@ -7,19 +7,21 @@ type ParkedSwap = Extract<ILedgerSwapPayload, { kind: 'swap' }>;
 export type SwapTerms = Pick<ParkedSwap, 'trade' | 'slippage'>;
 
 /**
- * Whether what is parked is the swap `terms` describe. The quoted receive amount and the route
- * are left out: they move with every requote, and an approval covers neither.
+ * Whether an approval sent for `a` covers `b`. The quoted receive amount and the route are left
+ * out: they move with every requote, and an approval covers neither.
  */
+export const isSameSwapTerms = (a: SwapTerms, b: SwapTerms): boolean =>
+  a.slippage === b.slippage &&
+  a.trade.firstToken.packageHash === b.trade.firstToken.packageHash &&
+  a.trade.firstToken.amountRaw === b.trade.firstToken.amountRaw &&
+  a.trade.secondToken.packageHash === b.trade.secondToken.packageHash;
+
+/** Whether what is parked is the swap `terms` describe. */
 export const isParkedFor = (
   parked: ILedgerSwapPayload | null,
   terms: SwapTerms | null
 ): parked is ParkedSwap =>
-  parked?.kind === 'swap' &&
-  terms != null &&
-  parked.slippage === terms.slippage &&
-  parked.trade.firstToken.packageHash === terms.trade.firstToken.packageHash &&
-  parked.trade.firstToken.amountRaw === terms.trade.firstToken.amountRaw &&
-  parked.trade.secondToken.packageHash === terms.trade.secondToken.packageHash;
+  parked?.kind === 'swap' && terms != null && isSameSwapTerms(parked, terms);
 
 /** The approval a new attempt at `terms` must wait for instead of paying for a second one. */
 export const resolveApprovalToCarry = (

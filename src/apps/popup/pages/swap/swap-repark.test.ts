@@ -3,6 +3,7 @@ import { ISwapQuotedTrade, SwapQuoteType } from 'casper-wallet-core';
 import { ILedgerSwapPayload } from '@popup/pages/swap/ledger-trade';
 import {
   isParkedFor,
+  isSameSwapTerms,
   resolveApprovalToCarry,
   resolveParkedSwapPayload,
   withoutPendingApproval
@@ -124,6 +125,57 @@ const parkedWithApproval: ILedgerSwapPayload = {
 };
 const terms = { trade, slippage: 1.5 };
 
+describe('isSameSwapTerms', () => {
+  it('holds across a requote', () => {
+    const requoted: ISwapQuotedTrade = {
+      ...trade,
+      secondToken: {
+        ...trade.secondToken,
+        amountRaw: '1900000000000000000000'
+      },
+      path: ['0'.repeat(64), 'a'.repeat(64), 'f'.repeat(64)]
+    };
+
+    expect(isSameSwapTerms(terms, { ...terms, trade: requoted })).toBe(true);
+  });
+
+  it.each<[string, { trade: ISwapQuotedTrade; slippage: number }]>([
+    [
+      'pay token',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          firstToken: { ...trade.firstToken, packageHash: 'c'.repeat(64) }
+        }
+      }
+    ],
+    [
+      'receive token',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          secondToken: { ...trade.secondToken, packageHash: 'c'.repeat(64) }
+        }
+      }
+    ],
+    [
+      'pay amount',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          firstToken: { ...trade.firstToken, amountRaw: '500000000001' }
+        }
+      }
+    ],
+    ['slippage', { ...terms, slippage: 50 }]
+  ])('does not hold when the %s changes', (_, next) => {
+    expect(isSameSwapTerms(terms, next)).toBe(false);
+  });
+});
+
 describe('resolveApprovalToCarry', () => {
   it('carries the approval into the same trade', () => {
     expect(resolveApprovalToCarry(parkedWithApproval, terms)).toEqual(
@@ -192,6 +244,11 @@ describe('resolveApprovalToCarry', () => {
 describe('isParkedFor', () => {
   it('is false when no swap run has started', () => {
     expect(isParkedFor(parkedSwap, null)).toBe(false);
+  });
+
+  it('is false for an empty park or a parked wrap', () => {
+    expect(isParkedFor(null, terms)).toBe(false);
+    expect(isParkedFor(parkedWrap, terms)).toBe(false);
   });
 });
 
