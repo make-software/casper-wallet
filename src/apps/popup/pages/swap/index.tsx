@@ -1,4 +1,10 @@
-import React, { type JSX, useEffect, useRef, useState } from 'react';
+import React, {
+  type JSX,
+  useCallback,
+  useEffect,
+  useRef,
+  useState
+} from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import styled from 'styled-components';
@@ -25,6 +31,7 @@ import {
   HeaderPopup,
   HeaderSubmenuBarNavLink,
   NavLinkTokenBalance,
+  ParagraphContainer,
   PopupLayout,
   SpacingSize,
   VerticalSpaceContainer
@@ -105,13 +112,20 @@ export const SwapPage = () => {
     visibleStep === SwapSteps.Confirm
   );
 
-  const { submit, parkLedgerPayload, flowState, isProcessing, isSubmitted } =
-    useSwapSubmit({
-      review,
-      onSubmitted: () => setSwapStep(SwapSteps.Success),
-      // A software-key account never emits a `ledger` event.
-      onLedgerStep: () => setSwapStep(SwapSteps.ConfirmWithLedger)
-    });
+  const {
+    submit,
+    parkLedgerPayload,
+    cancelRun,
+    flowState,
+    isProcessing,
+    isSubmitted,
+    isWaitingForPreviousRun
+  } = useSwapSubmit({
+    review,
+    onSubmitted: () => setSwapStep(SwapSteps.Success),
+    // A software-key account never emits a `ledger` event.
+    onLedgerStep: () => setSwapStep(SwapSteps.ConfirmWithLedger)
+  });
 
   // Mounted unconditionally: it opens the permission window itself when the device needs it.
   const {
@@ -126,11 +140,18 @@ export const SwapPage = () => {
       await parkLedgerPayload();
     }
   });
+
+  // Both halves are needed: a submit waiting for the device is armed before any run exists.
+  const cancelSwap = useCallback(() => {
+    cancelPendingLedgerAction();
+    cancelRun();
+  }, [cancelPendingLedgerAction, cancelRun]);
+
   const ledgerFooterButton = renderLedgerFooter({
     onConnect: makeSubmitLedgerAction,
     event: ledgerEventStatusToRender,
     onErrorCtaPressed: () => {
-      cancelPendingLedgerAction();
+      cancelSwap();
       setSwapStep(SwapSteps.Confirm);
     }
   });
@@ -156,9 +177,10 @@ export const SwapPage = () => {
     }
 
     entryNetworkRef.current = activeNetworkSetting;
+    cancelSwap();
     setReview(null);
     setSwapStep(SwapSteps.Form);
-  }, [activeNetworkSetting]);
+  }, [activeNetworkSetting, cancelSwap]);
 
   const goToPreviousStep = () => {
     const previousStep = getPreviousSwapStep(swapStep);
@@ -166,9 +188,24 @@ export const SwapPage = () => {
     if (previousStep == null) {
       navigate(-1);
     } else {
+      cancelSwap();
+
+      // Dropped so a swap sent despite the cancel cannot show its success over the form.
+      if (previousStep === SwapSteps.Form) {
+        setReview(null);
+      }
+
       setSwapStep(previousStep);
     }
   };
+
+  const waitingMessage = isWaitingForPreviousRun && (
+    <CenteredFlexRow>
+      <Typography type="captionRegular">
+        <Trans t={t}>Waiting for your previous transaction to finish</Trans>
+      </Typography>
+    </CenteredFlexRow>
+  );
 
   const formStep = (
     <FormStep
@@ -193,7 +230,14 @@ export const SwapPage = () => {
     // Driven by the hook, not `flowState.ledgerEvent`: a locked device is reported before any
     // flow runner exists.
     [SwapSteps.ConfirmWithLedger]: (
-      <LedgerEventView event={ledgerEventStatusToRender} />
+      <>
+        {waitingMessage && (
+          <ParagraphContainer top={SpacingSize.XL}>
+            {waitingMessage}
+          </ParagraphContainer>
+        )}
+        <LedgerEventView event={ledgerEventStatusToRender} />
+      </>
     ),
     [SwapSteps.Success]: (
       <TransferSuccessScreen headerText={labels.successTitle} />
@@ -210,10 +254,7 @@ export const SwapPage = () => {
       />
     ),
     [SwapSteps.Confirm]: (
-      <HeaderSubmenuBarNavLink
-        linkType="back"
-        onClick={() => setSwapStep(SwapSteps.Form)}
-      />
+      <HeaderSubmenuBarNavLink linkType="back" onClick={goToPreviousStep} />
     ),
     [SwapSteps.ConfirmWithLedger]: (
       <HeaderSubmenuBarNavLink linkType="back" onClick={goToPreviousStep} />
@@ -266,6 +307,11 @@ export const SwapPage = () => {
             <Trans t={t}>{labels.confirmTitle}</Trans>
           )}
         </Button>
+        {waitingMessage && (
+          <VerticalSpaceContainer top={SpacingSize.Medium}>
+            {waitingMessage}
+          </VerticalSpaceContainer>
+        )}
       </ConfirmButtonContainer>
     ),
     [SwapSteps.ConfirmWithLedger]: ledgerFooterButton ? (

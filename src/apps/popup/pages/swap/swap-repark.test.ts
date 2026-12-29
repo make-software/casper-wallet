@@ -3,7 +3,7 @@ import { ISwapQuotedTrade, SwapQuoteType } from 'casper-wallet-core';
 import { ILedgerSwapPayload } from '@popup/pages/swap/ledger-trade';
 import {
   isParkedFor,
-  resolveApprovalToCarry,
+  isSameSwapTerms,
   resolveParkedSwapPayload,
   withoutPendingApproval
 } from '@popup/pages/swap/swap-repark';
@@ -124,14 +124,8 @@ const parkedWithApproval: ILedgerSwapPayload = {
 };
 const terms = { trade, slippage: 1.5 };
 
-describe('resolveApprovalToCarry', () => {
-  it('carries the approval into the same trade', () => {
-    expect(resolveApprovalToCarry(parkedWithApproval, terms)).toEqual(
-      pendingApproval
-    );
-  });
-
-  it('carries the approval into a requote of the same trade', () => {
+describe('isSameSwapTerms', () => {
+  it('holds across a requote', () => {
     const requoted: ISwapQuotedTrade = {
       ...trade,
       secondToken: {
@@ -141,9 +135,7 @@ describe('resolveApprovalToCarry', () => {
       path: ['0'.repeat(64), 'a'.repeat(64), 'f'.repeat(64)]
     };
 
-    expect(
-      resolveApprovalToCarry(parkedWithApproval, { ...terms, trade: requoted })
-    ).toEqual(pendingApproval);
+    expect(isSameSwapTerms(terms, { ...terms, trade: requoted })).toBe(true);
   });
 
   it.each<[string, { trade: ISwapQuotedTrade; slippage: number }]>([
@@ -168,6 +160,26 @@ describe('resolveApprovalToCarry', () => {
       }
     ],
     [
+      'pay token id',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          firstToken: { ...trade.firstToken, id: 'wcspr' }
+        }
+      }
+    ],
+    [
+      'receive token id',
+      {
+        ...terms,
+        trade: {
+          ...trade,
+          secondToken: { ...trade.secondToken, id: 'cc' }
+        }
+      }
+    ],
+    [
       'pay amount',
       {
         ...terms,
@@ -178,20 +190,19 @@ describe('resolveApprovalToCarry', () => {
       }
     ],
     ['slippage', { ...terms, slippage: 50 }]
-  ])('drops the approval when the %s changes', (_, next) => {
-    expect(resolveApprovalToCarry(parkedWithApproval, next)).toBeUndefined();
-  });
-
-  it('has nothing to carry from an empty park, a wrap or a swap without an approval', () => {
-    expect(resolveApprovalToCarry(null, terms)).toBeUndefined();
-    expect(resolveApprovalToCarry(parkedWrap, terms)).toBeUndefined();
-    expect(resolveApprovalToCarry(parkedSwap, terms)).toBeUndefined();
+  ])('does not hold when the %s changes', (_, next) => {
+    expect(isSameSwapTerms(terms, next)).toBe(false);
   });
 });
 
 describe('isParkedFor', () => {
   it('is false when no swap run has started', () => {
     expect(isParkedFor(parkedSwap, null)).toBe(false);
+  });
+
+  it('is false for an empty park or a parked wrap', () => {
+    expect(isParkedFor(null, terms)).toBe(false);
+    expect(isParkedFor(parkedWrap, terms)).toBe(false);
   });
 });
 

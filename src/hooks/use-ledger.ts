@@ -98,6 +98,8 @@ export const useLedger = ({
   const isFirstEventRef = useRef<boolean>(true);
   const triggeredRef = useRef(false);
   const submitResume = useMemo(() => createLedgerSubmitResume(), []);
+  // Counts cancels: a press still being prepared stops when one lands after it.
+  const cancelCountRef = useRef(0);
 
   const searchParams = new URLSearchParams();
   Object.entries(askPermissionUrlData.params ?? {}).forEach(([key, value]) => {
@@ -121,8 +123,15 @@ export const useLedger = ({
   );
 
   const makeSubmitLedgerAction = (transport?: LedgerTransport) => async () => {
+    const cancelCount = cancelCountRef.current;
+    const isCancelled = () => cancelCountRef.current !== cancelCount;
+
     if (!transport && !selectedTransportRef.current) {
       selectedTransportRef.current = await getPreferredTransport();
+    }
+
+    if (isCancelled()) {
+      return;
     }
 
     if (transport) {
@@ -134,6 +143,10 @@ export const useLedger = ({
     });
 
     await beforeLedgerActionCb();
+
+    if (isCancelled()) {
+      return;
+    }
 
     if (isLedgerConnected) {
       // Fire-and-forget: the status below must render while the device is read.
@@ -154,16 +167,21 @@ export const useLedger = ({
       const transportToOpen = selectedTransportRef.current;
 
       // Checked before connecting: core reports a failed chooser open as a device error.
-      if (
-        transportToOpen &&
+      const needsPermissionWindow =
+        transportToOpen != null &&
         needsLedgerPermissionWindow({
           transport: transportToOpen,
           hasPermittedUsbDevice: (await getPreferredTransport()) === 'USB',
           isPermissionWindow: isLedgerPermissionWindowDocument(
             document.location.search
           )
-        })
-      ) {
+        });
+
+      if (isCancelled()) {
+        return;
+      }
+
+      if (needsPermissionWindow) {
         setLedgerEventStatusToRender({
           status: LedgerEventStatus.LedgerPermissionRequired
         });
@@ -260,10 +278,11 @@ export const useLedger = ({
   }, [isLedgerConnected, makeSubmitLedgerAction, submitResume]);
 
   /**
-   * Drops a submit still waiting for the device: `DeviceLocked` keeps polling behind
-   * the error screen, so a dismissed flow would otherwise sign once it is unlocked.
+   * Drops a submit still being prepared or waiting for the device: `DeviceLocked` keeps polling
+   * behind the error screen, so a dismissed flow would otherwise sign once it is unlocked.
    */
   const cancelPendingLedgerAction = useCallback(() => {
+    cancelCountRef.current += 1;
     submitResume.dropped();
   }, [submitResume]);
 

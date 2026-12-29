@@ -1,4 +1,8 @@
-import { LedgerError, LedgerEventStatus } from 'casper-wallet-core';
+import {
+  LedgerError,
+  LedgerEventStatus,
+  initialSwapFlowState
+} from 'casper-wallet-core';
 import React, { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Subject, of } from 'rxjs';
@@ -7,6 +11,7 @@ import { dispatchToMainStore } from '@background/redux/utils';
 
 import { CasperWalletSupports } from '@content/sdk-types';
 
+import { forgetSentApproval, openSwapRun } from './swap-run';
 import { ISwapReviewData } from './types';
 import { ISwapSubmitApi, useSwapSubmit } from './use-swap-submit';
 
@@ -224,6 +229,7 @@ describe('useSwapSubmit approval carry-over', () => {
   };
 
   beforeEach(() => {
+    forgetSentApproval();
     mockStartSwap.mockReset();
     mockNavigate.mockClear();
     jest.mocked(dispatchToMainStore).mockClear();
@@ -265,6 +271,18 @@ describe('useSwapSubmit approval carry-over', () => {
       hash: 'cd',
       isDeploy: false
     });
+  });
+
+  it('re-parks a carried approval as the kind of hash it was sent as', async () => {
+    mockAccountSupports
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([CasperWalletSupports.signTransactionV1]);
+    const [first, second] = renderHookForReviews(firstReview, requotedReview);
+
+    await press(first);
+    await press(second);
+
+    expect(lastParked().pendingApproval).toEqual(pendingApproval);
   });
 
   it('hands a parked approval to the next run of the same trade', async () => {
@@ -375,5 +393,183 @@ describe('useSwapSubmit approval carry-over', () => {
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('/error', expect.anything());
+  });
+});
+
+describe('useSwapSubmit after cancelRun', () => {
+  it('shows neither the progress nor the success of the run for another review', async () => {
+    const events$ = new Subject();
+    const cancel = jest.fn();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    mockStartSwap.mockReset();
+    mockStartSwap.mockReturnValue({ events$, done, cancel });
+    const onSubmitted = jest.fn();
+    const otherReview = { kind: 'swap', trade: {} } as ISwapReviewData;
+    const processing: boolean[] = [];
+    let flowState: ISwapSubmitApi['flowState'] | undefined;
+
+    // Setting state during render re-runs the hook with its refs and state kept.
+    const Probe = () => {
+      const [pass, setPass] = useState(0);
+      const api = useSwapSubmit({
+        review: pass < 2 ? swapReview : otherReview,
+        onSubmitted,
+        onLedgerStep: () => undefined
+      });
+      processing[pass] = api.isProcessing;
+      flowState = api.flowState;
+
+      if (pass === 0) {
+        void api.submit();
+        events$.next({ type: 'approval:checking' });
+      } else if (pass === 1) {
+        api.cancelRun();
+      } else if (pass === 2) {
+        events$.next({ type: 'swap:signing' });
+        events$.next({ type: 'swap:sent', hash: 'cd' });
+      }
+
+      if (pass < 3) {
+        setPass(pass + 1);
+      }
+
+      return null;
+    };
+
+    renderToStaticMarkup(<Probe />);
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(processing).toEqual([false, true, false, false]);
+    expect(flowState).toEqual({ kind: 'swap', state: initialSwapFlowState });
+    expect(onSubmitted).not.toHaveBeenCalled();
+
+    finish();
+    await done;
+  });
+
+  it('keeps the next review submittable when the cancelled swap goes out late', async () => {
+    const review = (payAmountRaw: string) =>
+      ({
+        kind: 'swap',
+        trade: {
+          firstToken: { packageHash: 'aa', amountRaw: payAmountRaw },
+          secondToken: { packageHash: 'bb', amountRaw: '7' },
+          quoteType: 1
+        }
+      }) as ISwapReviewData;
+    const flow = () => {
+      const events$ = new Subject();
+      let finish: () => void = () => undefined;
+      const done = new Promise<void>(resolve => {
+        finish = resolve;
+      });
+
+      return { events$, done, finish, cancel: jest.fn() };
+    };
+    const first = flow();
+    const second = flow();
+    mockStartSwap.mockReset();
+    mockStartSwap
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second)
+      .mockReturnValue({ events$: of(), done: Promise.resolve() });
+    const apis: ISwapSubmitApi[] = [];
+
+    // Setting state during render re-runs the hook with its refs kept.
+    const Probe = () => {
+      const [pass, setPass] = useState(0);
+      apis[pass] = useSwapSubmit({
+        review: review(pass === 0 ? '300' : '400'),
+        onSubmitted: () => undefined,
+        onLedgerStep: () => undefined
+      });
+
+      if (pass === 0) {
+        setPass(1);
+      }
+
+      return null;
+    };
+
+    renderToStaticMarkup(<Probe />);
+
+    const firstRun = apis[0].submit();
+    apis[0].cancelRun();
+    const secondRun = apis[1].submit();
+
+    first.events$.next({ type: 'swap:sent', hash: 'cd' });
+    first.finish();
+    await firstRun;
+    await new Promise(resolve => setImmediate(resolve));
+    expect(mockStartSwap).toHaveBeenCalledTimes(2);
+
+    second.events$.next({ type: 'cancelled', leg: 'swap' });
+    second.finish();
+    await secondRun;
+    await apis[1].submit();
+
+    expect(mockStartSwap).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('useSwapSubmit while a previous run is finishing', () => {
+  it('reports that it is processing and waiting', () => {
+    const { run } = openSwapRun(
+      {
+        publicKey: 'public-key',
+        network: 'testnet',
+        trade: { kind: 'wrap', direction: 'wrap', rawAmount: '9' }
+      },
+      wrapReview
+    );
+    const reported: [boolean, boolean][] = [];
+
+    renderHook(
+      wrapReview,
+      ({ submit, isProcessing, isWaitingForPreviousRun }) => {
+        reported.push([isProcessing, isWaitingForPreviousRun]);
+
+        if (reported.length === 1) {
+          void submit();
+        }
+      }
+    );
+
+    expect(reported).toEqual([
+      [false, false],
+      [true, true]
+    ]);
+
+    run.cancel();
+    run.settle();
+  });
+});
+
+describe('useSwapSubmit cancelRun', () => {
+  it('stays the same function when the callbacks change between renders', () => {
+    const cancels: ISwapSubmitApi['cancelRun'][] = [];
+
+    const Probe = () => {
+      const [pass, setPass] = useState(0);
+      const { cancelRun } = useSwapSubmit({
+        review: swapReview,
+        onSubmitted: () => undefined,
+        onLedgerStep: () => undefined
+      });
+      cancels[pass] = cancelRun;
+
+      if (pass === 0) {
+        setPass(1);
+      }
+
+      return null;
+    };
+
+    renderToStaticMarkup(<Probe />);
+
+    expect(cancels[1]).toBe(cancels[0]);
   });
 });
