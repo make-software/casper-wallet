@@ -60,7 +60,7 @@ jobs:
       run: ls -la ./web-ext-artifacts/casper_wallet-${{ github.event.inputs.name }}.zip
 
     - name: Upload to Chrome Web Store
-      uses: mobilefirstllc/cws-publish@latest
+      uses: mobilefirstllc/cws-publish@024d5b5a69f0dfe85c216198f7aea6f95a3ea18b # 2.1.0
       with:
         action: '${{ github.event.inputs.action }}'  # one of: upload, publish, testers
         client_id: ${{ secrets.CLIENT_ID }}
